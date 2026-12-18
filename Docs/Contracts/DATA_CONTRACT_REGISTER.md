@@ -85,7 +85,7 @@ A section marked P2 or P3 can follow after the rest of its contract is approved.
 | 1.4 Model registry | `configs/models.yaml`: 6 primary and 2 reserve models, GGUF files, SHA-256, `lineage`, `param_b` | Registry → LLMOps, Java runtime, analysis | P1 |
 | 1.5 Runtime configuration | `configs/gpu_profiles.yaml`, `configs/llama_cpp.lock`: build, slots, context, cache types, server flags | Benchmarking → supervisors, LLMOps | P1 |
 
-Provenance columns on every episode and probe record: `llama_cpp_build`, `server_fingerprint`, `comparability_key`, `gpu_profile`, `ctx_per_slot`, `slots`, `cache_type_k`, `cache_type_v`, `machine_id`, `git_commit`, `contract_version`, `created_at`.
+Provenance columns on every episode and probe record (15): `llama_cpp_build`, `server_fingerprint`, `comparability_key`, `ctx_per_slot`, `slots`, `cache_type_k`, `cache_type_v`, `machine_id`, `git_commit`, `contract_version`, `created_at`, `prompts_sha256`, `execution_mode`, `hardware_profile`, `runtime_profile`. Definitions are in CT-1 §6.
 
 Experiment files refer to worlds only by the IDs in 1.1.
 
@@ -160,7 +160,7 @@ The dependency on CT-2 comes from section 3.6, which implements the sandbox inte
 |---|---|
 | Episodes | `model_id`, `slice_id`, `split`, `task_id`, `config_id`, `replicate_id` |
 | Episode turns | `episode_id`, `turn_index` |
-| Probes | `model_id`, `slice_id`, `task_id`, `prefix_id`, `family`, `replicate_id`, plus configuration (see B4) |
+| Probes | `model_id`, `slice_id`, `task_id`, `prefix_id`, `family`, `config_id`, `replicate_id` (CT-1 §4.3; whether `state` is also a key component is a CT-4 matter) |
 
 The response cache key is the SHA-256 of canonical JSON containing model ID and SHA-256, post-fold messages, constraint hash, sampling parameters, `replicate_id` and `server_fingerprint`. Replicates never share entries.
 
@@ -247,17 +247,22 @@ flowchart LR
 
 ## 9. Implementation Blockers
 
-These need confirmation before developers rely on them.
+CT-1 closes the identifier and configuration decisions. The items below remain open. Each is settled by another contract, by measurement, or by implementation work. Full detail is in CT-1 §17.
 
-| ID | Decision needed | Confirmed so far | Resolver (with) | Blocks |
+| ID | Decision needed | Resolver (with) | Closed by | Blocks |
 |---|---|---|---|---|
-| B1 | `slice_id` canonical values and naming | Identifies the experimental world | Sachin (Nikhil) | 1.1, 4.x, 5.1 |
-| B2 | Mapping of every registered model to its family | `lineage` identifies the model family | Zeeshan (Sachin) | 1.4, family-level validation |
-| B3 | `comparability_key` input fields, canonical serialization, hashing | Deterministic hash of inference settings that can affect outputs | Sachin (Zeeshan) | 1.1, merging, paired comparisons |
-| B4 | Probe configuration column: replace `state` or add alongside it | Every probe record identifies its configuration | Namrata (Zeeshan) | 4.1, 4.3 |
-| B5 | How analysis obtains `param_b` when it reads Parquet exclusively | `param_b` is in the model registry | Zeeshan (Sachin) | 5.1, baseline B4 |
-| B6 | Where raw vs repaired JSON and final-state diffs are stored for Tab 3 | Tab 3 must show both | Nikhil (Namrata, Sachin) | 4.2, 4.3, human QA |
-| B7 | Exact item scoring equations for each probe | Higher value is always better; features are B minus A | Zeeshan, Namrata (Nikhil) | 4.1 |
-| B8 | How tokens of calls reused across probe families count toward ρ | Replies are reused through the cache; Python computes ρ | Zeeshan (Namrata) | 4.1, 5.1, the ρ ≤ 0.20 result |
+| CT1-OD-1 | Complete `failure_reason` set and precedence | Nikhil (Zeeshan) | CT-2 oracle definition | CT-2, CT-4 |
+| CT1-OD-2 | Mapping of each registered model to its lineage | Zeeshan (Sachin) | Roster lock, Week 9 | Family-level validation |
+| CT1-OD-3 | Cross-machine inference-consistency validation method | Zeeshan (Sachin) | Week-2 and Week-6 results, CT-4 §4.5 | Merging shards from different machines |
+| CT1-OD-4 | `max_tokens` value | Zeeshan (Sachin) | Week-6 benchmark | Starting any collection run |
+| CT1-OD-5 | Extra fields of `llama_cpp.lock` | Zeeshan (Sachin) | Week-2 smoke and P5 tests | Lock fixtures |
+| CT1-OD-6 | Complete prompt component list | Nikhil (Namrata) | Prompt authoring, IC-1 | Prompt freeze |
+| CT1-OD-7 | Experiment dependency edges, gate registry and parameters | Sachin (Zeeshan) | Authoring experiment files | Experiment files |
+| CT1-OD-8 | `state` in the probe key, and its value for P1 rows | Namrata (Zeeshan) | CT-4 §4.1 | CT-4 |
+| CT1-OD-9 | S4 validation without S4 probe features | Zeeshan (Namrata) | CT-5 §5.1 | CT-5 |
+| CT1-OD-10 | Representation of `inter_PB_DB` in unit outputs | Zeeshan (Namrata) | CT-5 §5.1 | CT-5 |
+| B6 | Where raw vs repaired JSON and final-state diffs are stored for Tab 3 | Nikhil (Namrata, Sachin) | CT-4 §4.2, §4.3 | Episode review, human QA |
+| B7 | Exact item scoring equations for each probe | Zeeshan, Namrata (Nikhil) | CT-4 §4.1 | Probe records |
+| B8 | How tokens of calls reused across probe families count toward ρ | Zeeshan (Namrata) | CT-4 §4.1, CT-5 §5.1 | The ρ ≤ 0.20 result |
 
-Data collected under different `comparability_key` definitions cannot be safely merged, so resolve B3 before collecting any.
+Collection must not start until CT1-OD-4 is closed. Shards from different machines must not be merged until CT1-OD-3 is closed.
