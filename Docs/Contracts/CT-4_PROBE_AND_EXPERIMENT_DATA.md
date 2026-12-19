@@ -26,12 +26,12 @@ This contract defines what Java records for episodes and probes, how it is store
 | ID | Frozen decision | Section |
 |---|---|---|
 | C4-D-1 | In probe rows, `config_id` fixes the mechanism state. `H0` means state `A`. A B configuration means state `B` for the one mechanism it switches. `state` is a stored column and is **not** part of the probe key. `mechanism` names the mechanism whose B state the row represents. An `H0` row is stored once with `mechanism = null`, and Python joins it to each mechanism when building features. Closes CT-1 OD-8. | §4.1 |
-| C4-D-2 | The probe cost ratio ρ counts tokens **once per distinct model call**, at the call's original cost. A cache hit is flagged `from_cache` and still counts at original cost. A row derived by re-parsing another row's reply adds no tokens. Closes register blocker B8. | §4.1, §4.3 |
+| C4-D-2 | The probe cost ratio ρ counts tokens **once per distinct model request** within the feature set being costed, at the request's original cost. An identical request is made once for the whole probe battery (register §2). A row that re-parses another row's reply, or reuses another family's identical request, records no tokens of its own and names its source row. A reply served from the response cache (for example after a resume) still counts at original cost. Closes register blocker B8. | §4.1, §4.3 |
 | C4-D-3 | `episode_turns` stores the raw reply and the parsed result of every assistant turn. The final-state difference is stored with the episode's last turn row. `episodes` carries no large text. Probes keep `raw_reply`. Closes register blocker B6 and CT2-OP-5. | §4.2 |
 | C4-D-4 | A reused EXP-3 replicate-0 row is not copied. It stays once, under its original `exp_id`. EXP-6 declares the reuse, and `hp validate` checks eligibility. Analysis selects replicates by key, not by `exp_id`. | §4.2, §4.5 |
 | C4-D-5 | The column names, meanings and keys in this document are fixed. Physical Parquet types, row-group sizes, compression level details and DuckDB table names are implementer-defined. A column not listed is not part of an export. | §4.3 |
 
-**Closed items from other contracts:** CT-1 OD-8 and blockers B6 and B8 (above); CT2-OP-4 is closed by derivation (§6.3 item 4); CT3-OP-6 is closed by derivation (§6.7). CT-1 OD-3 remains OPEN (§7).
+**Closed items from other contracts:** CT-1 OD-8 and blockers B6 and B8 (above); CT2-OP-4 is closed by derivation (§6.3 item 4); CT3-OP-6 is closed by derivation (§6.7). The P1 call-count discrepancy is closed by register §2 (C4-D-2). CT-1 OD-3 remains OPEN (§7).
 
 ---
 
@@ -117,13 +117,15 @@ These rules apply to every dataset in this contract.
 
 | Family | Prefixes used | Calls per model and world | What a row measures | Mechanism it diagnoses |
 |---|---|---|---|---|
-| P1 Next-Call Accuracy | `early` + `middle` (45) | 90 | Exact next tool and arguments match against the gold call. Also baseline B5 | **OPEN** (§7, CT4-OP-1) |
+| P1 Next-Call Accuracy | `early` + `middle` (45) | 90 | Exact next tool and arguments match against the gold call. Also baseline B5 | All three. Configurations `H0`, `schema_B`, `parser_B`, `decoding_B` (CT-1 §5) |
 | P2 Format Validity | All 60, under `H0` | 60 | Whether a raw reply that fails Parser A succeeds under Parser B | Parser |
 | P3 Schema Reading | `early` + `middle` (45) | 90 | Tool and argument accuracy under Schema B versus Schema A, after parsing | Schema |
 | P4 Action Calibration | All 60 (45 tool-call, 15 final) | 120 | Suppression of a negated tool call under Decoding B versus A | Decoding |
 | P5 Token Log-Prob | `early` + `middle` (45) | 90 | Unconstrained token-ID log-probability of the canonical gold call, Schema A versus B. Active only if `P5ScoringTest` passed (CT-3 §3.3) | Schema |
-| P6 Error Recovery | `early` + `middle` (45) | 90 | Recovery after a synthetic broken call and an error turn is appended | **OPEN** (§7, CT4-OP-1) |
+| P6 Error Recovery | `early` + `middle` (45) | 90 | Recovery after a synthetic broken call and an error turn is appended | Decoding. Configurations `H0`, `decoding_B` (CT-1 §5) |
 
+- The configurations compared by each family are fixed by CT-1 §5. A probe row with any other `config_id` for its family fails validation (`REC_CONFIG_ID_INVALID`).
+- **P1 stays within 90 calls (register §2).** Its `parser_B` row re-parses the reply of its own `H0` call, and its `schema_B` row reuses P3's identical `schema_B` request. Both are derived rows (below). Java generates an identical request only once.
 - Totals per model and world: 540 calls, or 450 without P5. Over 6 models and 4 worlds this gives 12,960, or 10,800 (EXP-5).
 - Every item value is defined so that **higher is always better**. Harm metrics are negated.
 - The synthetic broken call in P6 is deterministic given the task and prefix, and is part of the probe item definition (implementer-defined, Namrata).
@@ -138,11 +140,17 @@ These rules apply to every dataset in this contract.
 
 #### Derived rows (C4-D-2)
 
-Some B rows reuse the reply of another row and need no new model call. The case in the Master Specification is P2, where the raw reply of the `H0` call is parsed again under Parser B.
+A derived row needs no model request of its own. There are two kinds:
 
-- Such a row has `config_id = parser_B`, `source_config_id = H0`, `tokens_in = 0`, `tokens_out = 0` and `from_cache = false`.
-- A row that made its own call has `source_config_id = null` and records the call's tokens.
-- ρ therefore counts each model call once.
+| Kind | Example | `source_family` | `source_config_id` |
+|---|---|---|---|
+| Re-parse | P2 and P1 `parser_B`: the raw reply of the family's own `H0` call is parsed again under Parser B | The row's own family | `H0` |
+| Reuse | P1 `schema_B`: the identical `schema_B` request of P3 for the same prefix | `P3` | `schema_B` |
+
+- A derived row has `tokens_in = 0`, `tokens_out = 0` and `from_cache = false`. Its source row (same model, prefix and replicate, the named family and configuration) holds the reply and the tokens.
+- A row that made its own request has `source_family = null` and `source_config_id = null`, and records the request's tokens.
+- Which family owns a request that other families reuse is fixed by the probe item definitions (Namrata). The P1/P3 case above is fixed by register §2.
+- **ρ (CT-5).** For a feature set F, each distinct request needed by F is counted once. A derived row contributes its source row's tokens only if that source row is not already counted in F.
 
 #### Probe record (`probes` dataset)
 
@@ -162,7 +170,8 @@ Some B rows reuse the reply of another row and need no new model call. The case 
 | `tokens_in`, `tokens_out` | integer | No | Prompt and completion tokens of the call (C4-D-2). Zero for derived rows. For P5, prompt tokens and scored tokens |
 | `from_cache` | boolean | No | The reply came from the response cache |
 | `raw_reply` | string | Yes | The reply text, unchanged. `null` for derived rows (the source row holds it) and for P5 |
-| `source_config_id` | enum `config_id` | Yes | See "Derived rows" |
+| `source_family` | enum `P1` to `P6` | Yes | See "Derived rows". `null` for a row with its own request |
+| `source_config_id` | enum `config_id` | Yes | See "Derived rows". `null` for a row with its own request |
 | Provenance (15) | per CT-1 §6.1 | No | |
 
 **Example** (values illustrative)
@@ -175,7 +184,7 @@ Some B rows reuse the reply of another row and need no new model call. The case 
   "prefix_kind": "middle", "mechanism": "parser", "state": "B",
   "metric_name": "repair", "value": 1.0, "parsed_ok": true, "matches_gold": null,
   "finish_reason": null, "tokens_in": 0, "tokens_out": 0, "from_cache": false,
-  "raw_reply": null, "source_config_id": "H0"
+  "raw_reply": null, "source_family": "P2", "source_config_id": "H0"
 }
 ```
 
@@ -263,7 +272,7 @@ One row per message of the episode transcript, in order. Used by Tab 3 and by hu
 
 - EXP-3 `H0` replicate 0 rows are written once under `exp_id = EXP-3`.
 - EXP-6 writes replicates 1 to 3 only. Its file declares the reuse (CT-1 §10.3).
-- `hp validate` checks the eligibility fields of CT-1 §4.3 between the reused rows and the new replicates (`REC_REUSE_INELIGIBLE`).
+- `hp validate` checks the eligibility fields of CT-1 §4.3 between the reused rows and the new replicates (`CMP_REUSE_INELIGIBLE`).
 - Python selects replicates 0 to 3 of `H0` by key. It never relies on `exp_id` to find a row.
 - If a field differs, the EXP-3 row is a different observation and is not counted in EXP-6 (CT-1 §4.3).
 
@@ -326,12 +335,12 @@ The cache is in SQLite and is used only by Java. Python caches nothing (CT-3 §1
 | Infrastructure failure of a model call after retries (`FAILED_INFRA`) | No row. The run is paused or failed (CT-5). The key stays absent, so resume re-runs the work |
 | Run paused or cancelled mid-episode | Rows of completed episodes remain. The in-flight episode is discarded. No partial row (§6.4) |
 | Episode ends abnormally (`format_budget`, `step_limit`, `context_overflow`) | A complete row with `success = false` and its `failure_reason`. Not missing |
-| Defect in world, oracle or mechanism code | The episode is not recorded as a model failure. Run-state handling is CT-5 (CT2-OP-6) |
+| Defect in world, oracle or mechanism code | The episode is not recorded as a model failure. The run moves to `PAUSED` with an `INTERNAL_DEFECT` event (CT-5 §5.3) |
 | Probe reply unparseable or wrong | A row with `parsed_ok = false`, or `matches_gold = false`, and a `value` |
 | Probe call failed for infrastructure reasons | No row. The batch continues for the other items. Resume re-runs only absent keys |
 | A `generate_batch` job fails or is cancelled | Rows of items completed before it remain. No row for the others |
 | Duplicate logical key with identical content | Written once |
-| Duplicate logical key with different content | Rejected (`REC_DUPLICATE_KEY`) |
+| Duplicate logical key with different content | Rejected (`REC_PK_DUPLICATE`) |
 | Null in a mandatory column | Rejected (`REC_PROVENANCE_MISSING` for provenance, `REC_COLUMN_NULL` otherwise) |
 
 ### 4.4 Human QA Ratings (P2)
@@ -353,10 +362,11 @@ Blind QA follows the Master Specification: two raters, neither the author of the
 | `rater_id` | string | No | Identifies the rater. Identifiers are fixed per rater and recorded in the QA configuration |
 | `verdict` | enum `success`, `failure` | No | The rater's judgement of whether the task was completed correctly |
 | `rated_at` | timestamp | No | UTC, milliseconds |
-| `run_id` | string | No | Run in which the rating was made |
 
 - Logical key: (`episode_id`, `rater_id`). A rater rates an episode once. A change creates no second row.
-- Agreement, κ and the comparison with the oracle verdict are computed in Python (CT-5). The definition of agreement is OPEN (§7, CT4-OP-4).
+- QA is a Panel workflow, not a run (CT-5 §5.3), so ratings carry no `run_id`. The audited episode carries its own `run_id`.
+- Raters and the worlds they authored are listed in a QA configuration file. A rater selects their `rater_id` at the start of a session; only episodes of worlds they did not author are offered (`REC_QA_RATER_CONFLICT`).
+- Agreement, κ and the comparison with the oracle verdict are computed in Python (CT-5). The definition of agreement is in CT-5 §5.1 (derived, awaiting confirmation).
 
 ### 4.5 Manifest, Validation, Merge and Freeze
 
@@ -380,7 +390,7 @@ Information required (field names are implementer-defined):
 | Check | Code |
 |---|---|
 | File SHA-256 equals the manifest | `MRG_CHECKSUM_MISMATCH` |
-| Duplicate logical keys | `REC_DUPLICATE_KEY` |
+| Duplicate logical keys | `REC_PK_DUPLICATE` |
 | Every `episode_turns` row refers to an episode, and every episode has its turns with consecutive `turn_index` values | `REC_REFERENCE_MISSING` |
 | Mandatory columns present and not null, including provenance | `REC_PROVENANCE_MISSING`, `REC_COLUMN_NULL` |
 | `config_id`, `state` and `mechanism` agree (C4-D-1) | `REC_CONFIG_ID_INVALID` |
@@ -388,8 +398,8 @@ Information required (field names are implementer-defined):
 | No probe row with an S4 `slice_id` | `REC_S4_PROBE` |
 | One `comparability_key` and one `param_b` per `model_id` | `CMP_KEY_MISMATCH`, `REC_PARAM_B_CONFLICT` |
 | One `prompts_sha256` per dataset, unless an accounting is recorded | `CMP_PROMPT_MISMATCH` |
-| Reuse eligibility between EXP-3 replicate 0 and the EXP-6 replicates (C4-D-4) | `REC_REUSE_INELIGIBLE` |
-| Derived probe rows have a matching source row, zero tokens and `from_cache = false` | `REC_REFERENCE_MISSING` |
+| Reuse eligibility between EXP-3 replicate 0 and the EXP-6 replicates (C4-D-4) | `CMP_REUSE_INELIGIBLE` |
+| Derived probe rows have a matching source row (`source_family`, `source_config_id`), zero tokens and `from_cache = false` | `REC_REFERENCE_MISSING` |
 | `failure_reason` is `null` if and only if `success = true`; `terminated_properly` is `false` for the three abnormal reasons | `REC_COLUMN_NULL` |
 | Completeness against the experiment definitions (below), required before `hp freeze` | `REC_COUNT_MISMATCH` |
 
@@ -421,21 +431,21 @@ At Week 23, `hp freeze` is performed on a merged dataset that passes `hp validat
 
 ## 5. Validation Codes and Acceptance Tests
 
-**New codes** (exit code 4, validation, with the reporting rules of CT-1 §13): `REC_DUPLICATE_KEY`, `REC_REFERENCE_MISSING`, `REC_COLUMN_NULL`, `REC_S4_PROBE`, `REC_REUSE_INELIGIBLE`, `REC_COUNT_MISMATCH`, `REC_QA_RATER_CONFLICT`, `MRG_CHECKSUM_MISMATCH`, `MRG_ROW_CONFLICT`. **Reused CT-1 codes:** `REC_PROVENANCE_MISSING`, `REC_MOCK_IN_COLLECTION`, `REC_PROFILE_NOT_COLLECTABLE`, `REC_PARAM_B_CONFLICT`, `REC_CONFIG_ID_INVALID`, `CMP_KEY_MISMATCH`, `CMP_PROMPT_MISMATCH`.
+**New codes** (exit code 4, validation, with the reporting rules of CT-1 §13): `REC_REFERENCE_MISSING`, `REC_COLUMN_NULL`, `REC_COUNT_MISMATCH`, `REC_QA_RATER_CONFLICT`, `MRG_CHECKSUM_MISMATCH`, `MRG_ROW_CONFLICT`. **Reused CT-1 codes:** `REC_PK_DUPLICATE`, `CMP_REUSE_INELIGIBLE`, `REC_S4_PROBE`, `REC_PROVENANCE_MISSING`, `REC_MOCK_IN_COLLECTION`, `REC_PROFILE_NOT_COLLECTABLE`, `REC_PARAM_B_CONFLICT`, `REC_CONFIG_ID_INVALID`, `CMP_KEY_MISMATCH`, `CMP_PROMPT_MISMATCH`.
 
 | Test | Verifies | Blocked by |
 |---|---|---|
 | `CT4-T01 SchemaFixtureTest` | Each dataset's fixture has exactly the columns of this contract. Valid fixtures load. Each invalid fixture fails with its code | None |
 | `CT4-T02 KeyUniquenessTest` | Identical duplicates collapse. Different duplicates are rejected | None |
 | `CT4-T03 StateConfigTest` | `config_id`, `state` and `mechanism` agree. `H0` rows have `mechanism = null` and are stored once | None |
-| `CT4-T04 DerivedRowTest` | A derived P2 row has zero tokens, a source row and `from_cache = false`. ρ input counts the call once | None |
+| `CT4-T04 DerivedRowTest` | Re-parse rows (P1 and P2 `parser_B`) and reuse rows (P1 `schema_B` from P3) have zero tokens, a resolvable source row and `from_cache = false`. P1 uses at most 90 requests per model and world. ρ counts each distinct request once per feature set | None |
 | `CT4-T05 CacheKeyTest` | Same inputs give the same identity in Java. Changing any one input gives a different one. Replicate 0 and 1 never share an entry. A `finish_reason = error` reply is not cached | None |
 | `CT4-T06 CacheHitRecordTest` | A cache hit records original tokens and timings, `from_cache = true`, and counts in `cache_hits` | `ScriptedInferenceStub` |
 | `CT4-T07 AtomicWriteTest` | A crash between turns of one episode leaves no partial episode. Resume produces no duplicates | None |
 | `CT4-T08 ExportTest` | Export writes sorted, complete files with a valid manifest. A cancelled export leaves the previous one. Two exports of the same state give identical content and checksums | None |
 | `CT4-T09 HandoffTest` | Python analysis runs with only Parquet available. Python reads no database and no `episode_turns` | None |
 | `CT4-T10 TurnTranscriptTest` | Turns are consecutive. Raw replies are unrepaired. `parsed_json` and `final_state_diff` are present as specified. `final_state_diff` appears only on the last row | None |
-| `CT4-T11 ReuseTest` | EXP-3 replicate 0 is not duplicated. Any difference in an eligibility field gives `REC_REUSE_INELIGIBLE` | None |
+| `CT4-T11 ReuseTest` | EXP-3 replicate 0 is not duplicated. Any difference in an eligibility field gives `CMP_REUSE_INELIGIBLE` | None |
 | `CT4-T12 MergeTest` | Matching shards merge. A conflicting row aborts. A key mismatch aborts. Sources stay unchanged. Merging one model across machines is refused until CT4-OP-5 closes | None |
 | `CT4-T13 CompletenessTest` | Expected counts follow the experiment definitions, with and without P5. A missing row gives `REC_COUNT_MISMATCH` | None |
 | `CT4-T14 FreezeTest` | Freeze writes the manifest, tags and sets files read-only. A later write fails | None |
@@ -466,14 +476,12 @@ The owner named confirms or corrects each rule before implementation.
 
 | ID | Open item | Blocks | Owner (with) | Closed by |
 |---|---|---|---|---|
-| CT4-OP-1 | The B configurations and states of P1 (the Master Specification allows only two call states, 90 calls, for P1), and which mechanism P6 diagnoses | P1 and P6 rows, mechanism features | Namrata (Zeeshan, Nikhil) | Probe item definitions, before Week 4 |
 | CT4-OP-2 | Item scoring equations, `metric_name` values and the P5 value definition (register blocker B7) | Probe `value` | Namrata (Zeeshan) | Phase 1 |
 | CT4-OP-3 | Whether `/v1/score` results are cached | P5 cache behaviour | Sachin (Namrata) | Week-2 `P5ScoringTest` |
-| CT4-OP-4 | Definition of QA agreement (rater against rater, or against the oracle) and the rater roster | CT-5 agreement computation | Zeeshan (Namrata) | CT-5 |
+| CT4-OP-4 | Definition of QA agreement (rater against rater, or against the oracle) and the rater roster | CT-5 agreement computation | Zeeshan (Namrata) | CT-5 §5.1 (derived rule 7.3 awaiting confirmation) |
 | CT4-OP-5 | Method and record of cross-machine inference-consistency validation (CT-1 OD-3) | Merging one model's shards from different machines | Zeeshan (Sachin) | Week-2 smoke and Week-6 benchmark |
-| CT4-OP-6 | Run-state handling of unexpected code defects (CT2-OP-6) | Robust unattended runs | Sachin (Nikhil) | CT-5 |
 
-None blocks the rest of this document. CT4-OP-1 blocks implementing P1 and P6 only. CT4-OP-5 blocks multi-machine merging only.
+None blocks the rest of this document. CT4-OP-5 blocks multi-machine merging only.
 
 ---
 

@@ -1,6 +1,6 @@
 # DATA_CONTRACT_REGISTER.md: Harness-Probe
 
-Project 28_CS_4G_17 · Baseline 1.0 · 17 December 2026
+Project 28_CS_4G_17 · Baseline 1.0 · 20 December 2026
 
 ## 1. Purpose and Rules
 
@@ -63,11 +63,11 @@ P1 derives `parser_B` by re-parsing the `H0` reply and reuses P3's schema replie
 
 | ID | Contract | Primary maintainer | Technical reviewer | Depends on | Priority | Status |
 |---|---|---|---|---|---|---|
-| CT-1 | Shared Configuration & Identifiers | Joint by section: Sachin, Nikhil, Zeeshan | By section | None | P1 | Not started |
-| CT-2 | Core Execution | Nikhil | Namrata | CT-1 | P1 | Not started |
-| CT-3 | Java-Python & Model Inference APIs | Zeeshan (service side) with Sachin (Java process control) | Sachin | CT-1, CT-2 | P1 | Not started |
-| CT-4 | Probe & Experiment Data | Joint by section: Namrata, Nikhil, Sachin | Zeeshan | CT-1, CT-2, CT-3 | P1 | Not started |
-| CT-5 | Results & Panel-Facing Interfaces | Zeeshan (results); Sachin and Namrata (run events) | Namrata; see 5.3 | CT-1, CT-3, CT-4 | P2 | Not started |
+| CT-1 | Shared Configuration & Identifiers | Joint by section: Sachin, Nikhil, Zeeshan | By section | None | P1 | Drafted; frozen at IC-1 (Week 3) |
+| CT-2 | Core Execution | Nikhil | Namrata | CT-1 | P1 | Drafted; frozen at IC-1 (Week 3) |
+| CT-3 | Java-Python & Model Inference APIs | Zeeshan (service side) with Sachin (Java process control) | Sachin | CT-1, CT-2 | P1 | Drafted; frozen at IC-1 (Week 3) |
+| CT-4 | Probe & Experiment Data | Joint by section: Namrata, Nikhil, Sachin | Zeeshan | CT-1, CT-2, CT-3 | P1 | Drafted; frozen at IC-1 (Week 3) |
+| CT-5 | Results & Panel-Facing Interfaces | Zeeshan (results); Sachin and Namrata (run events) | Namrata; see 5.3 | CT-1, CT-3, CT-4 | P2 | Drafted; frozen at IC-1 (Week 3) |
 
 A section marked P2 or P3 can follow after the rest of its contract is approved.
 
@@ -160,7 +160,7 @@ The dependency on CT-2 comes from section 3.6, which implements the sandbox inte
 |---|---|
 | Episodes | `model_id`, `slice_id`, `split`, `task_id`, `config_id`, `replicate_id` |
 | Episode turns | `episode_id`, `turn_index` |
-| Probes | `model_id`, `slice_id`, `task_id`, `prefix_id`, `family`, `config_id`, `replicate_id` (CT-1 §4.3; whether `state` is also a key component is a CT-4 matter) |
+| Probes | `model_id`, `slice_id`, `task_id`, `prefix_id`, `family`, `config_id`, `replicate_id` (CT-1 §4.3; `state` is not a key component, CT-4 C4-D-1) |
 
 The response cache key is the SHA-256 of canonical JSON containing model ID and SHA-256, post-fold messages, constraint hash, sampling parameters, `replicate_id` and `server_fingerprint`. Replicates never share entries.
 
@@ -182,7 +182,7 @@ Sections 4.1 and 4.2 define record content and meaning. Section 4.3 defines how 
 
 | Section | Covers | Producer → Consumer | Priority |
 |---|---|---|---|
-| 5.1 Analysis results | `data/analysis/<run_id>/`: `units.parquet` (`UnitRow`), additional tables, `analysis_manifest.json`, figures, dashboards | `hp_analysis` → Tabs 4-5 | P2 |
+| 5.1 Analysis results | `data/analysis/<analysis_id>/`: `units.parquet` (`UnitRow`), additional tables, `analysis_manifest.json`, figures, dashboards | `hp_analysis` → Tabs 4-5 | P2 |
 | 5.2 Predictor and prediction API | `predictor_artifact.json`; `POST /v1/features/unit`, `POST /v1/predict`, `GET /v1/artifacts` | `hp_analysis`, `hp_inference` → Tab 6 | P3 |
 | 5.3 Run control and events | Commands, run states, progress, slot use, tokens/s, cache hit rate, ETA, CLI exit codes | `RunService`, `RunEventBus` → Tabs 1-2, CLI | P2 |
 
@@ -247,22 +247,17 @@ flowchart LR
 
 ## 9. Implementation Blockers
 
-CT-1 closes the identifier and configuration decisions. The items below remain open. Each is settled by another contract, by measurement, or by implementation work. Full detail is in CT-1 §17.
+CT-1 to CT-5 close the identifier, configuration and data decisions. The items below remain open. Each is settled by measurement, authoring or implementation work. Full detail is in CT-1 §17 and the open-items section of each contract; dates are in `IMPLEMENTATION_MASTER_PLAN.md` §9.
 
 | ID | Decision needed | Resolver (with) | Closed by | Blocks |
 |---|---|---|---|---|
-| CT1-OD-1 | Complete `failure_reason` set and precedence | Nikhil (Zeeshan) | CT-2 oracle definition | CT-2, CT-4 |
 | CT1-OD-2 | Mapping of each registered model to its lineage | Zeeshan (Sachin) | Roster lock, Week 9 | Family-level validation |
 | CT1-OD-3 | Cross-machine inference-consistency validation method | Zeeshan (Sachin) | Week-2 and Week-6 results, CT-4 §4.5 | Merging shards from different machines |
 | CT1-OD-4 | `max_tokens` value | Zeeshan (Sachin) | Week-6 benchmark | Starting any collection run |
 | CT1-OD-5 | Extra fields of `llama_cpp.lock` | Zeeshan (Sachin) | Week-2 smoke and P5 tests | Lock fixtures |
 | CT1-OD-6 | Complete prompt component list | Nikhil (Namrata) | Prompt authoring, IC-1 | Prompt freeze |
 | CT1-OD-7 | Experiment dependency edges, gate registry and parameters | Sachin (Zeeshan) | Authoring experiment files | Experiment files |
-| CT1-OD-8 | `state` in the probe key, and its value for P1 rows | Namrata (Zeeshan) | CT-4 §4.1 | CT-4 |
-| CT1-OD-9 | S4 validation without S4 probe features | Zeeshan (Namrata) | CT-5 §5.1 | CT-5 |
-| CT1-OD-10 | Representation of `inter_PB_DB` in unit outputs | Zeeshan (Namrata) | CT-5 §5.1 | CT-5 |
-| B6 | Where raw vs repaired JSON and final-state diffs are stored for Tab 3 | Nikhil (Namrata, Sachin) | CT-4 §4.2, §4.3 | Episode review, human QA |
+| CT1-OD-10 | Representation of `inter_PB_DB` in unit outputs | Zeeshan (Namrata) | CT-5 §5.1 | CT-5 (derived, awaiting confirmation) |
 | B7 | Exact item scoring equations for each probe | Zeeshan, Namrata (Nikhil) | CT-4 §4.1 | Probe records |
-| B8 | How tokens of calls reused across probe families count toward ρ | Zeeshan (Namrata) | CT-4 §4.1, CT-5 §5.1 | The ρ ≤ 0.20 result |
 
 Collection must not start until CT1-OD-4 is closed. Shards from different machines must not be merged until CT1-OD-3 is closed.

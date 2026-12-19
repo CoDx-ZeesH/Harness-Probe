@@ -165,7 +165,7 @@ One row per unit, 72 rows on the core worlds. `UnitRow` (Java) is one row of thi
 | `decoding` | P1, P4, P6 | `f_p1_exact_gap`, `f_p4_suppress_gap`, `f_p6_fix_gap` |
 
 - Q(p, s, u) is built from the item values of CT-4 §4.1: `H0` rows give state A, and the B rows with `mechanism` equal to the unit's give state B. How the item values aggregate into Q is the item scoring definition (CT-4, CT4-OP-2).
-- **ρ.** `ρ(u, F, m) = (probe tokens of feature set F at m prefixes) ÷ (rollout tokens of both arms of u)`. Tokens count once per distinct model call, at original cost; derived rows add none (CT-4 C4-D-2). `rollout_tokens` sums `prompt_tokens + completion_tokens` over the unit's `H0` and B episodes.
+- **ρ.** `ρ(u, F, m) = (probe tokens of feature set F at m prefixes) ÷ (rollout tokens of both arms of u)`. Each distinct request needed by F is counted once, at original cost; a derived row adds its source row's tokens only when that source is not already counted in F (CT-4 C4-D-2). `rollout_tokens` sums `prompt_tokens + completion_tokens` over the unit's `H0` and B episodes.
 
 #### Other tables
 

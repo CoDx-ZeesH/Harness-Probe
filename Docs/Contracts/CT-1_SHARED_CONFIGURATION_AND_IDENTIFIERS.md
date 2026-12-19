@@ -64,7 +64,7 @@ This is the developer-facing contract for every shared ID, enum, provenance fiel
 | B1 `slice_id` values and naming | **Resolved** by D-12 |
 | B2 model-to-lineage mapping | Enum **resolved** by D-15. The mapping of registered models is **OPEN** until roster lock (OD-2) |
 | B3 `comparability_key` inputs, serialization, hashing | **Resolved** by D-17. The cross-machine consistency validation method is **OPEN** (OD-3) |
-| B4 probe configuration column | **Resolved** by D-9. Remaining `state` details are delegated to CT-4 (OD-8) |
+| B4 probe configuration column | **Resolved** by D-9 and CT-4 C4-D-1 |
 | B5 how analysis obtains `param_b` | **Resolved** by D-4. The Parquet carrier is specified in CT-4 §4.3 |
 ---
 
@@ -187,7 +187,7 @@ CT-5 §5.1 defines the complete manifest. This list is the minimum CT-1 requires
 
 Notes:
 
-- The probe key adds `config_id` (D-9). `state` keeps the meaning defined in the Master Specification: the mechanism state `A` or `B` (§5). It never carries execution status. Whether `state` is also a component of the probe key, and how it is populated for P1 rows that span three mechanisms, are delegated to CT-4 §4.1 (OD-8).
+- The probe key adds `config_id` (D-9). `state` keeps the meaning defined in the Master Specification: the mechanism state `A` or `B` (§5). It never carries execution status. `state` is not a component of the probe key; `config_id` determines it, and `mechanism` names the mechanism a B row represents (CT-4 C4-D-1).
 - No two rows in a dataset may share a logical key. A merge that finds two rows with the same key and different content aborts (CT-4 §4.5).
 
 **Replicate rules (D-1, D-23, frozen)**
@@ -210,7 +210,7 @@ Notes:
 - **No S4 probe pool exists.** No probe record may carry an S4 `slice_id`.
 - S4 outcomes are never used to train, calibrate or select the predictor. Predictor development and evaluation use the core worlds only.
 - A future S4 probe dataset requires a separately allocated, explicitly named probe set and a CT-1 revision (§16). Evaluation tasks must never be reused silently as probe tasks.
-- **S4 validation (D-11, frozen).** No S4 probe features are created to fit the existing validation design. How S4 validation works without probe features is defined by CT-5 (OD-9).
+- **S4 validation (D-11, frozen).** No S4 probe features are created to fit the existing validation design. How S4 validation works without probe features is defined by CT-5 §5.1 (C5-D-4): S4 reports ground-truth effects and evaluates baselines and the trained predictors using each model's core-world probe features only.
 
 ### 4.5 Task seeds (D-13, frozen)
 
@@ -232,7 +232,7 @@ Notes:
 | `ood_hospital` | 4 |
 | `ood_smarthome` | 5 |
 
-- `world_index` is fixed per world, whatever the split. `task_index` is 0-based and restarts at 0 for each (`slice_id`, `split`). The order in which tasks are indexed is the deterministic generation order defined by CT-2 §2.1.
+- `world_index` is fixed per world, whatever the split. `task_index` is 0-based and restarts at 0 for each (`slice_id`, `split`). The order in which tasks are indexed is the deterministic generation order defined by CT-2 §4.4.
 - `task_index` never exceeds 99, so seeds of different worlds and splits never collide.
 - The task number in `task_id` equals `task_index`.
 ---
@@ -247,7 +247,7 @@ Notes:
 | `execution_mode` | `mock`, `real_inference` | Frozen |
 | `slice_id` | Core: `w1_files`, `w2_calendar`, `w3_inventory`, `w4_ledger`. S4: `ood_hospital`, `ood_smarthome`. Reserved: `smoke_toy`, `bfcl_mt` | Frozen (D-12) |
 | `lineage` | `qwen`, `llama`, `gemma`, `smollm`, `phi` | Frozen (D-15) |
-| `failure_reason` | `format_budget`, `step_limit`, `context_overflow`, plus oracle failure reasons added by CT-2 (OD-1) | Frozen values; set completed by CT-2 |
+| `failure_reason` | `format_budget`, `step_limit`, `context_overflow`, `goal_unmet`, `side_effect` | Frozen values (definitions and precedence in CT-2 §9) |
 | `hardware_profile`, `runtime_profile` | Defined in `configs/gpu_profiles.yaml` (§12) | Frozen as a mechanism |
 
 **`slice_id` rules (frozen)**
@@ -266,7 +266,7 @@ Notes:
 
 - Infrastructure failures (`FAILED_INFRA`) are never recorded as an episode `failure_reason` and are never scored as model failures.
 - A successful episode carries `failure_reason = null`. No sentinel value exists (D-25).
-- Each failed episode carries exactly one primary reason. Precedence among simultaneous causes and the oracle-related values are defined by CT-2 (OD-1).
+- Each failed episode carries exactly one primary reason. Precedence among simultaneous causes is defined by CT-2 §9: abnormal endings first, then `goal_unmet`, then `side_effect`.
 
 **Probe `config_id` values (from Register §2; CT-4 owns probe definitions)**
 
@@ -419,7 +419,7 @@ The tuple order is Schema, Parser, Decoding. The `config_id` and the three state
 
 - Only the named switches change between configurations. Every other parameter (prompts, sampling, runtime, model) is identical.
 - Rollouts and probes both obtain their `MechanismConfig` from this definition and use the same `hp-mech` layer.
-- The behaviour behind each state (Schema A/B rendering, Parser A/B rules, Decoding A/B constraints) is defined in CT-2 §2.3.
+- The behaviour behind each state (Schema A/B rendering, Parser A/B rules, Decoding A/B constraints) is defined in CT-2 §6.
 
 ```json
 [
@@ -805,7 +805,7 @@ Rules:
 
 | Test | Verifies | Blocked by |
 |---|---|---|
-| `CT1-T01 EnumParityTest` | Java and Python expose identical values for every enum in §5 | OD-1 for the complete `failure_reason` set |
+| `CT1-T01 EnumParityTest` | Java and Python expose identical values for every enum in §5 | None |
 | `CT1-T02 MechanismConfigTest` | The five tuples in §8.1 round-trip, and any `config_id` / tuple mismatch is rejected | None |
 | `CT1-T03 ProvenanceCompletenessTest` | Every episode and probe row has all 15 columns (§6.1), all non-null. No `gpu_profile` column exists | None |
 | `CT1-T04 ReplicatePlanTest` | EXP-3 and EXP-6 plans yield no duplicate logical key. EXP-6 writes only replicates 1 to 3. Ineligible reuse is rejected | None |
@@ -867,13 +867,10 @@ These items are not frozen. Each depends on another contract or is settled by im
 
 | ID | Decision needed | Blocks | Owner (with) | Closed by |
 |---|---|---|---|---|
-| OD-1 | Complete `failure_reason` set for oracle failures, and precedence when several causes apply | §5, CT-2, CT-4 | Nikhil (Zeeshan) | CT-2 oracle definition |
 | OD-2 | Mapping of every registered model to its `lineage`, and the final roster | §11, family-level validation | Zeeshan (Sachin) | Roster lock, Week 9 |
 | OD-3 | Method that validates inference consistency across machines before shards are merged | Merging shards from different machines | Zeeshan (Sachin) | Week-2 smoke and Week-6 benchmark results, specified in CT-4 §4.5 |
 | OD-4 | `max_tokens` value in `configs/sampling.yaml` | Starting any collection run, `comparability_key` values | Zeeshan (Sachin) | Week-6 benchmark |
 | OD-5 | Additional fields of `configs/llama_cpp.lock` beyond `release_tag` and `version_string` | `CT1-T13` for those fields | Zeeshan (Sachin) | Week-2 smoke and P5 tests |
 | OD-6 | Complete list of prompt components in `configs/prompts.yaml` | Prompt freeze before Week 4 | Nikhil (Namrata) | Prompt authoring, IC-1 |
 | OD-7 | Experiment `depends_on` edges, named gate registry and gate parameter values | Experiment files (§10.1) | Sachin (Zeeshan) | Authoring the experiment files from Master Specification §15 and §16 |
-| OD-8 | Whether `state` is part of the probe logical key, and how it is populated for P1 rows spanning three mechanisms. The meaning of `state` is frozen (D-9) | CT-4 §4.1 | Namrata (Zeeshan) | CT-4 §4.1 |
-| OD-9 | How S4 validation of the predictor works when S4 has no probe features (D-2, D-11) | CT-5, Master Specification §13 | Zeeshan (Namrata) | CT-5 §5.1 |
-| OD-10 | How the `inter_PB_DB` interaction appears in unit and analysis outputs, since `mechanism` has three values | CT-5 §5.1 | Zeeshan (Namrata) | CT-5 §5.1 |
+| OD-10 | How the `inter_PB_DB` interaction appears in unit and analysis outputs, since `mechanism` has three values | CT-5 §5.1 | Zeeshan (Namrata) | CT-5 §5.1 (derived rule 7.1 awaiting Zeeshan's confirmation) |

@@ -132,7 +132,7 @@ Non-2xx responses return `{"request_id", "error": {"code", "message", "retryable
 6. **Statistical Analysis & Reporting:**
    * Java triggers a Python `analysis` job (`POST /v1/jobs`). `hp_analysis` runs in an isolated subprocess with fixed seed `20261102`, reading exclusively from `data/parquet/`.
    * Computes $\Delta(u) = S_B(u) - S_A(u)$, noise floor $\tau$, reliability CIs, decision regret, baselines B0–B5, predictors M1–M3, and 10,000-draw two-stage cluster bootstrap across splits S0–S4.
-   * Writes atomically (temp dir $\rightarrow$ atomic rename) to `data/analysis/<run_id>/` (including `units.parquet`, `analysis_manifest.json`, static figures, and Plotly dashboards) and `data/artifacts/<id>/predictor_artifact.json`.
+   * Writes atomically (temp dir $\rightarrow$ atomic rename) to `data/analysis/<analysis_id>/` (including `units.parquet`, `analysis_manifest.json`, static figures, and Plotly dashboards) and `data/artifacts/<id>/predictor_artifact.json`.
    * The Control Panel reads `units.parquet`, `probes.parquet`, and `episode_turns.parquet` directly via DuckDB JDBC for Tabs 3–5, and calls `/v1/features/unit` + `/v1/predict` for the Tab 6 2-minute live pre-screener.
 
 ---
@@ -156,7 +156,7 @@ Dependencies flow strictly downward: `hp-app` $\rightarrow$ `hp-engine` $\righta
 | :--- | :--- | :--- | :--- |
 | **`hp_inference`** | FastAPI routers, Pydantic v2 schemas, `llama_client.py` (sole HTTP client to `llama-server`), async job runner (`generate_batch`, `analysis`, `model_verify`, `model_smoke`, `bfcl_pilot`), SSE job event streaming. | **In:** Authenticated HTTP/JSON from Java.<br>**Out:** Raw generations, log-probs, job manifests, SSE logs. | FastAPI, Uvicorn, Pydantic v2, `httpx` |
 | **`hp_llmops`** | GGUF metadata reader (`n_layers`, `n_kv_heads`, `head_dim`, `n_ctx_train`, chat template), SHA-256 verifier, VRAM estimator (`vram.py`), system-role template checker, readiness smoke runner. | **In:** GGUF file paths, `gpu_profiles.yaml`.<br>**Out:** Verification reports, VRAM estimates, readiness status. | Python stdlib, `hp_inference` |
-| **`hp_analysis`** | Subprocess-isolated statistical pipeline (seed `20261102`): feature aggregation, $\Delta$ & $\tau$ calculation, 10,000-draw two-stage bootstrap, baselines B0–B5, predictors M1–M3, S0–S4 CV, cost ratio $\rho$, `power_sim.py`, figures & Plotly dashboards. | **In:** `data/parquet/*.parquet`.<br>**Out:** `data/analysis/<run_id>/` (`units.parquet`, `analysis_manifest.json`, plots), `data/artifacts/<id>/predictor_artifact.json`. | `pandas`, `pyarrow`, `numpy`, `scikit-learn`, `scipy`, `matplotlib`, `Plotly` |
+| **`hp_analysis`** | Subprocess-isolated statistical pipeline (seed `20261102`): feature aggregation, $\Delta$ & $\tau$ calculation, 10,000-draw two-stage bootstrap, baselines B0–B5, predictors M1–M3, S0–S4 CV, cost ratio $\rho$, `power_sim.py`, figures & Plotly dashboards. | **In:** `data/parquet/*.parquet`.<br>**Out:** `data/analysis/<analysis_id>/` (`units.parquet`, `analysis_manifest.json`, plots), `data/artifacts/<id>/predictor_artifact.json`. | `pandas`, `pyarrow`, `numpy`, `scikit-learn`, `scipy`, `matplotlib`, `Plotly` |
 | **`hp_bfcl`** | Optional remote `SandboxEnv` bridge for BFCL Multi-Turn tasks (EXP-8). | **In:** `POST /v1/bfcl/{reset, step, state, evaluate}`.<br>**Out:** Tool observations, state snapshots, evaluation verdicts. | FastAPI, BFCL runtime |
 
 ---
@@ -280,11 +280,11 @@ flowchart TD
     RetryCheck -- "Exhausted / Crash (3x)" --> InfraFail["Pause Run → FAILED_INFRA<br/>(Never Scored as Model Failure)"]
     RetryCheck -- "200 OK" --> StoreCache["Save to SQLite Cache"] --> Parse
     Parse --> LoopRule{"Parsed Tool Call,<br/>Final, or Format Error?"}
-    LoopRule -- "Tool Call" --> ExecTool["SandboxEnv: Execute Tool<br/>(Reset Consecutive Error Counter)"] --> StepCheck{"Steps < 8?"}
-    StepCheck -- "Yes" --> BuildPrompt
-    StepCheck -- "No (step_limit)" --> Oracle["StateOracle: Grade Targets,<br/>Protected Records & Termination"]
+    LoopRule -- "Tool Call" --> ExecTool["SandboxEnv: Execute Tool<br/>(Reset Consecutive Error Counter)"] --> StepCheck{"8 calls in this<br/>user turn?"}
+    StepCheck -- "No" --> BuildPrompt
+    StepCheck -- "Yes (step_limit)" --> Oracle["StateOracle: Grade Targets,<br/>Protected Records & Termination"]
     LoopRule -- "Format Error / Length" --> ErrBudget{"2 Consecutive<br/>Parse Failures?"}
-    ErrBudget -- "No" --> BuildPrompt
+    ErrBudget -- "No" --> StepCheck
     ErrBudget -- "Yes (format_budget)" --> Oracle
     LoopRule -- "Final Action" --> Oracle
     Oracle --> WriteDuck1["Immediate Write Episode & Turns<br/>to DuckDB (hp.duckdb)"]
@@ -301,7 +301,7 @@ flowchart TD
     Export --> MarkDone["RunService: Update SQLite Run State → COMPLETED"]
     MarkDone --> TriggerAnalysis["Trigger Python Async Job: analysis (POST /v1/jobs)"]
     TriggerAnalysis --> Subproc["hp_analysis (Isolated Subprocess, Seed 20261102):<br/>Read Parquet → Δ, τ, Bootstrap, B0–B5, M1–M3, ρ"]
-    Subproc --> AtomicWrite["Atomic Rename → data/analysis/run_id/<br/>(units.parquet, plots) & predictor_artifact.json"]
+    Subproc --> AtomicWrite["Atomic Rename → data/analysis/analysis_id/<br/>(units.parquet, plots) & predictor_artifact.json"]
     AtomicWrite --> Dashboard["Control Panel (Tabs 3–6):<br/>DuckDB JDBC Parquet Queries + /v1/predict Live Demo"]
 ```
 
@@ -323,7 +323,7 @@ flowchart TD
 5. **Reproducibility & Comparability:**
    * All configurations for a given model MUST execute on the same `comparability_key` so $\Delta = S_B - S_A$ is strictly paired.
    * Replicates 0 and 1 never share SQLite cache entries (`replicate_id` is part of the SHA-256 cache key).
-   * Mandatory provenance columns (`llama_cpp_build`, `server_fingerprint`, `comparability_key`, `gpu_profile`, `ctx_per_slot`, `slots`, `cache_type_k`, `cache_type_v`, `machine_id`, `git_commit`, `contract_version`, `created_at`) are required on every episode and probe row.
+   * Mandatory provenance columns (the 15 columns of CT-1 §6.1: `llama_cpp_build`, `server_fingerprint`, `comparability_key`, `ctx_per_slot`, `slots`, `cache_type_k`, `cache_type_v`, `machine_id`, `git_commit`, `contract_version`, `created_at`, `prompts_sha256`, `execution_mode`, `hardware_profile`, `runtime_profile`) are required on every episode and probe row.
 6. **Resource & Licensing Limits:** JVM heap is capped at `-Xmx512m`. No GPL-licensed dependencies are permitted in distributed artifacts (enforced by Maven Enforcer).
 
 ---
@@ -334,7 +334,7 @@ flowchart TD
 | :--- | :--- | :--- |
 | **`llama.cpp` (`llama-server`)** | Local Native Binary (CUDA) | Pinned release tag in `configs/llama_cpp.lock`. Managed by `LlamaServerManager` on `127.0.0.1:8081`; accessed exclusively by Python's `llama_client.py` over HTTP. |
 | **GGUF Model Weights** | Local Filesystem Artifacts | 6 primary SLMs + 2 reserves across $\ge 4$ families (Qwen, Llama, Gemma, SmolLM/Phi), verified via SHA-256 hashes and GGUF header inspection in `hp_llmops`. |
-| **Hardware Profiles** | Configuration (`configs/gpu_profiles.yaml`) | Selects `laptop_6gb` (RTX 3050 6 GB, 2 slots $\times$ 4,096 ctx), `cloud_colab_16gb` (T4 16 GB, 4 slots $\times$ 4,096 ctx), `lab_32gb`, or `cpu_smoke`/`mock`. |
+| **Hardware Profiles** | Configuration (`configs/gpu_profiles.yaml`) | Selects `laptop_6gb` (RTX 3050 6 GB, 2 slots $\times$ 4,096 ctx), `cloud_colab_16gb` (T4 16 GB, 4 slots $\times$ 4,096 ctx), `lab_32gb`, or the `cpu_smoke` runtime profile on hardware `cpu`. `mock` is an `execution_mode`, not a profile (CT-1 §12). |
 | **Multi-Machine Shard Merge** | Offline File Transfer + CLI (`hp merge`) | Combines Parquet shards generated on laptops, Google Colab, and Lab PCs; verifies SHA-256 manifests and `comparability_key` equality, aborting on conflicts. |
 | **BFCL Multi-Turn (Optional)** | Python Bridge (`hp_bfcl`) | Optional external S4 benchmark (EXP-8) exposed to Java via `POST /v1/bfcl/{reset, step, state, evaluate}` implementing `SandboxEnv`. First item on the contingency cut list. |
 | **CI / Verification Doubles** | Dev/Test Only | `MockLlamaServer` (Python) and `ScriptedInferenceStub` (Java) enable < 60 s CPU CI runs on Ubuntu and Windows and Week-6 mathematical proofs. |
@@ -365,4 +365,6 @@ flowchart TD
 
 ## 12. Remaining Open Issues
 
-None. All architectural questions identified during Baseline 1.0 review have been resolved and incorporated into this specification.
+None at the architecture level. Interface-level open items are tracked in the open-items sections of CT-1 to CT-5 and scheduled in `IMPLEMENTATION_MASTER_PLAN.md` §9.
+
+**Precedence.** Where this document and the data contracts differ, the contracts win (`DATA_CONTRACT_REGISTER.md` §1, CT-1 §16.4). The loop rules in the execution flow diagram are defined exactly by CT-2 §8 (step limit checked after every model call).

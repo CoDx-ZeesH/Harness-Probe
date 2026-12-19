@@ -534,6 +534,7 @@ These are deliberately **not** fixed by this contract. The named owner decides, 
 | Schema B syntax and exact rendering | Nikhil | `SchemaEquivalenceTest` | IC-1 |
 | Jackson 3 parser flags, State B coercion list, shape-validation details (e.g. absent `arguments`, extra fields) | Nikhil | `GoldenMalformed100Test` | IC-1 |
 | The 10 fault categories of `GoldenMalformed100Test` | Nikhil | The test itself | IC-1 |
+| Canonical text of a call or final action, and the action equality rule (used for gold prefixes, the P5 target text, `matches_gold` and `steps_on_gold_prefix`) | Nikhil, reviewed by Namrata and Zeeshan | Shared fixtures | IC-1 |
 | Wrapper templates for tool results and parse-error notices | Nikhil | `PromptParityTest`, `prompts_sha256` | Before Week 4 |
 | Java record layouts and method signatures in `hp-contracts` | Nikhil, reviewed by Sachin | Compilation, ArchUnit | Week 3 |
 
@@ -562,10 +563,9 @@ These follow from the Master Specification, `ARCHITECTURE.md` or CT-1, but were 
 | CT2-OP-3 | S4 worlds: number of templates, allocation per template, tool inventories | Authoring S4 worlds (Weeks 9 to 16) | Zeeshan, Sachin (Nikhil) | S4 world specifications |
 | CT2-OP-4 | Definition of `steps_on_gold_prefix` | The episode outcome (§8.7) | Nikhil (Zeeshan) | CT-4 |
 | CT2-OP-5 | Storage of the raw and parsed form of each reply, and of final-state differences (register blocker B6) | Tab 3 review and human QA | Nikhil (Namrata, Sachin) | CT-4 |
-| CT2-OP-6 | Handling of unexpected exceptions in world, oracle or mechanism code: the episode must not be scored as a model failure, but the run state is not defined | Robust unattended runs | Sachin (Nikhil) | CT-5 |
 | CT2-OP-7 | Complete list of prompt components (CT-1 OD-6) | Prompt freeze | Nikhil (Namrata) | Prompt authoring, IC-1 |
 
-Items CT2-OP-1, CT2-OP-2, CT2-OP-4, CT2-OP-5 and CT2-OP-6 are closed by other contracts. They do not block the rest of this document.
+Items CT2-OP-1, CT2-OP-2, CT2-OP-4 and CT2-OP-5 are closed by other contracts. They do not block the rest of this document.
 
 ---
 
