@@ -4,7 +4,7 @@ from typing import Any, Literal, NamedTuple
 
 from pydantic import Field
 
-from hp_inference.contract_types import ContractModel
+from hp_inference.contract_types import ResponseModel
 
 type ErrorCode = Literal[
     "BAD_REQUEST",
@@ -41,7 +41,7 @@ ERROR_SPECS: dict[ErrorCode, ErrorSpec] = {
 }
 
 
-class ErrorBody(ContractModel):
+class ErrorBody(ResponseModel):
     code: ErrorCode
     message: str
     retryable: bool
@@ -54,7 +54,7 @@ class ErrorBody(ContractModel):
     )
 
 
-class ErrorEnvelope(ContractModel):
+class ErrorEnvelope(ResponseModel):
     request_id: str | None = Field(description="Echo of the request's. Null if it had none.")
     error: ErrorBody
 

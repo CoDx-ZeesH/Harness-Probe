@@ -59,6 +59,13 @@ class ContractModel(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid", frozen=True)
 
 
+class ResponseModel(BaseModel):
+    """Base for responses. Their schema stays open: receivers ignore unknown response fields, so
+    adding one is a compatible change (CT-3 section 4.3)."""
+
+    model_config = ConfigDict(strict=True, extra="ignore", frozen=True, protected_namespaces=())
+
+
 def format_timestamp(moment: datetime) -> str:
     """ISO-8601 UTC with a Z suffix and millisecond precision (truncated)."""
     if moment.utcoffset() is None:
