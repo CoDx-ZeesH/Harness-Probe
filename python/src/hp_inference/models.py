@@ -2,9 +2,15 @@
 
 from typing import Annotated, Any, Literal
 
-from pydantic import ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field
 
-from hp_inference.contract_types import ContractModel, ModelId, Sha256Hex, Timestamp
+from hp_inference.contract_types import (
+    ContractModel,
+    ModelId,
+    ResponseModel,
+    Sha256Hex,
+    Timestamp,
+)
 
 type RequestId = Annotated[
     str,
@@ -15,7 +21,9 @@ type RequestId = Annotated[
 ]
 
 
-class ApiModel(ContractModel):
+class RequestModel(ContractModel):
+    """Unknown request fields are rejected."""
+
     model_config = ConfigDict(
         strict=True, extra="forbid", frozen=True, allow_inf_nan=False, protected_namespaces=()
     )
@@ -24,7 +32,7 @@ class ApiModel(ContractModel):
 # Runtime control
 
 
-class LaunchFacts(ApiModel):
+class LaunchFacts(BaseModel):
     """Facts of one concrete server. Exactly the fingerprint inputs (C3-D-1)."""
 
     model_sha256: Sha256Hex
@@ -38,7 +46,7 @@ class LaunchFacts(ApiModel):
     gpu_layers: int | Literal["all"]
 
 
-class AttachRequest(LaunchFacts):
+class AttachRequest(LaunchFacts, RequestModel):
     """Every fact is the value Java expects of the running server."""
 
     request_id: RequestId
@@ -46,7 +54,7 @@ class AttachRequest(LaunchFacts):
     model_path: str = Field(min_length=1, description="Path of the GGUF file Java launched.")
 
 
-class AttachResponse(LaunchFacts):
+class AttachResponse(LaunchFacts, ResponseModel):
     request_id: RequestId
     model_id: ModelId
     server_fingerprint: Sha256Hex
@@ -58,34 +66,34 @@ class AttachResponse(LaunchFacts):
     )
 
 
-class DetachRequest(ApiModel):
+class DetachRequest(RequestModel):
     request_id: RequestId
 
 
-class DetachResponse(ApiModel):
+class DetachResponse(ResponseModel):
     request_id: RequestId
 
 
-class HealthResponse(ApiModel):
+class HealthResponse(ResponseModel):
     request_id: RequestId
     status: Literal["ok"]
     contract_version: int
     timestamp: Timestamp
 
 
-class AttachedServer(ApiModel):
+class AttachedServer(ResponseModel):
     model_id: ModelId
     server_fingerprint: Sha256Hex
     slots: int
     ctx_per_slot: int
 
 
-class GpuMemory(ApiModel):
+class GpuMemory(ResponseModel):
     used_mb: int
     total_mb: int
 
 
-class StatusResponse(ApiModel):
+class StatusResponse(ResponseModel):
     request_id: RequestId
     status: Literal["ok"]
     contract_version: int
@@ -100,21 +108,21 @@ class StatusResponse(ApiModel):
 # Generation
 
 
-class Message(ApiModel):
+class Message(RequestModel):
     role: Literal["system", "user", "assistant"]
     content: str
 
 
-class NoConstraint(ApiModel):
+class NoConstraint(RequestModel):
     kind: Literal["none"]
 
 
-class JsonSchemaConstraint(ApiModel):
+class JsonSchemaConstraint(RequestModel):
     kind: Literal["json_schema"]
     json_schema: dict[str, Any]
 
 
-class GbnfConstraint(ApiModel):
+class GbnfConstraint(RequestModel):
     kind: Literal["gbnf"]
     gbnf: str
 
@@ -124,7 +132,7 @@ type Constraint = Annotated[
 ]
 
 
-class Sampling(ApiModel):
+class Sampling(RequestModel):
     temperature: float
     top_p: float
     top_k: int
@@ -132,7 +140,7 @@ class Sampling(ApiModel):
     max_tokens: int = Field(ge=1)
 
 
-class GenerateRequest(ApiModel):
+class GenerateRequest(RequestModel):
     request_id: RequestId
     model_id: ModelId
     messages: list[Message] = Field(min_length=1)
@@ -143,7 +151,7 @@ class GenerateRequest(ApiModel):
     )
 
 
-class Timings(ApiModel):
+class Timings(ResponseModel):
     """As reported by `llama-server`. Null when not reported."""
 
     prompt_ms: float | None
@@ -152,7 +160,7 @@ class Timings(ApiModel):
     predicted_per_second: float | None
 
 
-class GenerateResponse(ApiModel):
+class GenerateResponse(ResponseModel):
     request_id: RequestId
     text: str = Field(description="The raw reply, unchanged. May be partial on `error`.")
     finish_reason: Literal["stop", "length", "error"]
