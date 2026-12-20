@@ -1,7 +1,7 @@
 """The only HTTP client of ``llama-server`` (CT-3 section 3.5). No retries, no caching.
 
-Upstream paths, parameter names and error shapes are provisional until the Week-2 smoke test
-(R0-Z6) records those of the locked build.
+Upstream paths, parameter names and error shapes are those of build b13368, recorded in
+``docs/week2_smoke.md`` and checked by ``tests/test_real_server.py``.
 """
 
 import asyncio
@@ -40,13 +40,13 @@ class ChatResult:
 
 
 def parse_build_info(build_info: str) -> tuple[str, str] | None:
-    """Split ``b<number>-<commit>`` into the release tag and the ``--version`` text.
+    """Split ``b<number>-<commit>`` into the release tag and its part of the ``--version`` text.
 
-    ``llama-server --version`` is expected to print ``<number> (<commit>)``, while the server
-    reports ``b<number>-<commit>`` over HTTP. Provisional until R0-Z6.
+    ``llama-server --version`` prints ``version: 1.2.0-dev (build <number>, commit <commit>)``,
+    while the server reports only ``b<number>-<commit>`` over HTTP.
     """
     match = re.fullmatch(r"b([0-9]+)-([0-9a-f]+)", build_info)
-    return (f"b{match[1]}", f"{match[1]} ({match[2]})") if match else None
+    return (f"b{match[1]}", f"build {match[1]}, commit {match[2]}") if match else None
 
 
 class LlamaClient:
@@ -145,6 +145,8 @@ def _chat_body(request: GenerateRequest) -> dict[str, Any]:
         # Streaming is what makes a partial reply observable (finish_reason = error).
         "stream": True,
         "stream_options": {"include_usage": True},
+        # Otherwise the server moves thinking text out of the reply, which must stay unchanged.
+        "reasoning_format": "none",
     }
     match request.constraint:
         case JsonSchemaConstraint(json_schema=schema):

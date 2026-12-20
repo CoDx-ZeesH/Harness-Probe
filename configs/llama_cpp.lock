@@ -1,4 +1,5 @@
-# Placeholder. Written after the Week-2 smoke test (R0-Z6). Fields: CT-1 12.3 (OD-5 open).
+# Proposed by R0-Z6 (docs/week2_smoke.md). Final after P5ScoringTest (R0-Z7) and team approval.
+# Fields: CT-1 12.3. version_string is the first line `llama-server --version` prints, on stderr.
 schema_version: 1
-release_tag: null
-version_string: null
+release_tag: "b13368"
+version_string: "version: 1.2.0-dev (build 13368, commit 7b923e60a)"

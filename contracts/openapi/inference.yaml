@@ -538,7 +538,9 @@ components:
           title: Kind
         gbnf:
           type: string
+          minLength: 1
           title: Gbnf
+          description: 'Not empty: `llama-server` would ignore it and reply without a constraint.'
       additionalProperties: false
       type: object
       required:

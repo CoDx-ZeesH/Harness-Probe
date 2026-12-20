@@ -124,7 +124,10 @@ class JsonSchemaConstraint(RequestModel):
 
 class GbnfConstraint(RequestModel):
     kind: Literal["gbnf"]
-    gbnf: str
+    gbnf: str = Field(
+        min_length=1,
+        description="Not empty: `llama-server` would ignore it and reply without a constraint.",
+    )
 
 
 type Constraint = Annotated[

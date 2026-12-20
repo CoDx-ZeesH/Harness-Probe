@@ -3,6 +3,7 @@ import threading
 import time
 import uuid
 from collections.abc import Callable, Iterator
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -44,7 +45,7 @@ class Service:
             "model_path": self.mock.model_path,
             "model_sha256": hashlib.sha256(weights).hexdigest(),
             "llama_cpp_build": "b0000",
-            "llama_cpp_version": "version: 0000 (0abc123)",
+            "llama_cpp_version": "version: 0.0.0-dev (build 0000, commit 0abc123)",
             "slots": 2,
             "ctx_per_slot": 4096,
             "cache_type_k": "q8_0",
@@ -85,41 +86,44 @@ class Service:
 type StartService = Callable[[], Service]
 
 
+@contextmanager
+def serve(app: FastAPI, client_timeout_s: float = 10) -> Iterator[httpx.Client]:
+    """Run the app on a free port and yield a client that sends the required headers."""
+    config = uvicorn.Config(app, host="127.0.0.1", port=0, log_config=None, access_log=False)
+    server = uvicorn.Server(config)
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    deadline = time.monotonic() + 10
+    while not server.started:
+        assert thread.is_alive() and time.monotonic() < deadline, "service did not start"
+        time.sleep(0.005)
+    port = server.servers[0].sockets[0].getsockname()[1]
+    # verify=False: plain HTTP, and building a TLS context per test is slow.
+    with httpx.Client(
+        base_url=f"http://127.0.0.1:{port}", headers=HEADERS, timeout=client_timeout_s, verify=False
+    ) as http:
+        yield http
+    server.should_exit = True
+    thread.join(timeout=10)
+
+
 @pytest.fixture
 def start_service(mock: MockLlamaServer, tmp_path: Path) -> Iterator[StartService]:
-    running: list[tuple[uvicorn.Server, threading.Thread, httpx.Client]] = []
+    with ExitStack() as running:
 
-    def start() -> Service:
-        settings = Settings(
-            api_token=TOKEN,
-            data_dir=tmp_path,
-            llama_url=mock.url,
-            generate_timeout_s=10,
-            attach_timeout_s=0.5,
-            ready_poll_s=0.01,
-        )
-        app = create_app(settings)
-        config = uvicorn.Config(app, host="127.0.0.1", port=0, log_config=None, access_log=False)
-        server = uvicorn.Server(config)
-        thread = threading.Thread(target=server.run, daemon=True)
-        thread.start()
-        deadline = time.monotonic() + 10
-        while not server.started:
-            assert thread.is_alive() and time.monotonic() < deadline, "service did not start"
-            time.sleep(0.005)
-        port = server.servers[0].sockets[0].getsockname()[1]
-        # verify=False: plain HTTP, and building a TLS context per test is slow.
-        http = httpx.Client(
-            base_url=f"http://127.0.0.1:{port}", headers=HEADERS, timeout=10, verify=False
-        )
-        running.append((server, thread, http))
-        return Service(app, http, mock)
+        def start() -> Service:
+            settings = Settings(
+                api_token=TOKEN,
+                data_dir=tmp_path,
+                llama_url=mock.url,
+                generate_timeout_s=10,
+                attach_timeout_s=0.5,
+                ready_poll_s=0.01,
+            )
+            app = create_app(settings)
+            return Service(app, running.enter_context(serve(app)), mock)
 
-    yield start
-    for server, thread, http in running:
-        http.close()
-        server.should_exit = True
-        thread.join(timeout=10)
+        yield start
 
 
 @pytest.fixture
