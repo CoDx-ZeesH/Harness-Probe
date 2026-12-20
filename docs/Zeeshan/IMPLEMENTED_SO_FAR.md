@@ -1,0 +1,233 @@
+# What Zeeshan Has Implemented So Far
+
+**Last updated:** 2026-12-20
+
+**Covers:** the repository structure, and tasks R0-Z1 to R0-Z5 (the Python foundation)
+
+**Where the code is:** branch `zeeshan/r0-python-foundation`, [PR #1](https://github.com/CoDx-ZeesH/Harness-Probe/pull/1), open and waiting for review
+
+This page explains the work in simple language. It is not a contract. If it disagrees with a file in [Contracts](../Contracts/), the contract is right.
+
+## The big picture
+
+Three programs run on one computer:
+
+```text
+Java controller  ──►  Python service (hp_inference)  ──►  llama-server
+port 9090             port 9100                           port 8081
+decides everything    passes messages and checks them     runs the AI model
+```
+
+Java is the boss. It never talks to the model directly. It asks the Python service, which asks `llama-server` and returns the answer. The Python service is what has been built so far.
+
+## Summary
+
+| Task | What it is | Status |
+|---|---|---|
+| Repository structure | Folders, Maven files and placeholder config files | Done, on `main` |
+| R0-Z1 | Python project setup | Done, in PR #1 |
+| R0-Z2 | Shared names, IDs and hashes | Done, in PR #1; some details need Sachin's agreement |
+| R0-Z4 | Fake `llama-server` for tests | Done, in PR #1 |
+| R0-Z3 | The Python service | Done, in PR #1; tested only with the fake server |
+| R0-Z5 | API description file for Java | Done, in PR #1 |
+
+All 162 automatic tests pass on a Windows computer, without a GPU. **The service has not yet talked to a real `llama-server` or a real model.**
+
+## 0. Repository structure
+
+**What:** the folders and starting files that the whole team works in.
+
+**How:** it follows section 2.1 of the [Master Plan](../Implementation/IMPLEMENTATION_MASTER_PLAN.md). It has the five Java module folders with their `pom.xml` files, the `python/`, `configs/` and `contracts/` folders, and a `.gitignore` that keeps data and local settings out of Git. Most files were only placeholders.
+
+## 1. Python project setup (R0-Z1)
+
+**What:** a Python workspace that behaves the same on every computer.
+
+**How:**
+
+- **uv** installs Python 3.12 and the libraries. `uv.lock` records the exact version of each one.
+- **FastAPI** and **uvicorn** run the web service, **pydantic** checks the data, and **httpx** sends requests to `llama-server`.
+- **pytest** runs the tests, **ruff** checks code style, and **mypy** checks that types are used correctly.
+- There are four packages: `hp_inference`, `hp_llmops`, `hp_analysis` and `hp_bfcl`. Only `hp_inference` has working code. The other three are empty for now.
+
+**Files:** [pyproject.toml](../../python/pyproject.toml), [uv.lock](../../python/uv.lock)
+
+## 2. Shared names, IDs and hashes (R0-Z2)
+
+### Shared names
+
+**What:** Java and Python must use exactly the same words, such as `w1_files` or `schema_B`.
+
+**How:** every allowed name and ID format from CT-1 is written in one file. A wrong spelling is rejected. It is never corrected or guessed.
+
+**File:** [contract_types.py](../../python/src/hp_inference/contract_types.py)
+
+### Hashes (fingerprints)
+
+**What:** a hash turns some data into a 64-character code. The same data always gives the same code, and changed data gives a different one. The project uses this to tell whether two results were made under the same conditions.
+
+**How:**
+
+1. Write the data as text in one fixed way: keys sorted, no extra spaces. This is called canonical JSON.
+2. Write decimal numbers as text with six digits, so `0.7` becomes `"0.700000"`. This stops Java and Python from writing the same number differently.
+3. Run SHA-256 on that text to get the code.
+
+| Hash | What it identifies |
+|---|---|
+| `prompts_sha256` | The set of prompt texts |
+| `comparability_key` | The conditions that must match before results can be compared |
+| `episode_id` | One episode: model, slice, split, task, config and replicate |
+| `server_fingerprint` | One exact `llama-server` setup (built in R0-Z3) |
+
+**File:** [canonical.py](../../python/src/hp_inference/canonical.py)
+
+### Golden vectors
+
+**What:** an answer sheet of example inputs and their correct hashes. Java and Python must both get these answers.
+
+**How:** the canonical text was written by hand instead of being copied from the program's output, so the file really checks the code. Every example is marked `provisional` until Sachin agrees.
+
+**File:** [golden_vectors.json](../../contracts/fixtures/ct1/golden_vectors.json)
+
+## 3. Fake llama-server (R0-Z4)
+
+**What:** `MockLlamaServer`, a small pretend `llama-server`. It lets the tests run without a GPU or a model. It is never used to collect data.
+
+**How:** it is a real local web server that sends replies chosen by the test. It can also misbehave on purpose:
+
+- answer slowly, or not be ready yet
+- reject a grammar, or say the prompt is too long
+- drop the connection before or during a reply
+- return an error
+
+It also records every request it receives. This is how the tests prove that the service sent exactly one request and changed nothing.
+
+**File:** [mock_llama_server.py](../../python/tests/mock_llama_server.py)
+
+## 4. The Python service (R0-Z3)
+
+### What it can do
+
+| Request | In simple words |
+|---|---|
+| `GET /v1/health` | "Are you alive?" |
+| `GET /v1/runtime/status` | "Which model is connected, and how busy is it?" |
+| `POST /v1/runtime/attach` | "Connect to this model, and check it is the right one." |
+| `POST /v1/runtime/detach` | "Forget the connected model." |
+| `POST /v1/generate` | "Send these messages to the model and give me its reply." |
+
+### What happens to every request
+
+1. Check the secret token. A missing or wrong token gives `UNAUTHORIZED`.
+2. Check the contract version. It must be `1`, or the answer is `CONTRACT_MISMATCH`.
+3. Check the request's fields. Unknown, missing or wrong fields give `BAD_REQUEST`.
+4. Do the work.
+5. Return the result with the same `request_id` that Java sent, so Java can match them.
+
+The token comes from the `HP_API_TOKEN` environment variable. The service will not start without it and does not log it. The service listens only on this computer (`127.0.0.1`).
+
+### How attach works
+
+Java starts `llama-server` and then tells Python what should be running. Python does this:
+
+1. Forget any earlier connection.
+2. Wait until `llama-server` is ready, for up to 60 seconds.
+3. Read the server's real settings and compare them with what Java expects: model path, llama.cpp build and version, number of slots, and context size per slot.
+4. Calculate the hash of the model file and compare it.
+5. If anything is different, return `ATTACH_MISMATCH` with the full list of differences. No model stays connected.
+6. If everything matches, save the connection and return the `server_fingerprint`.
+
+`llama-server` is not expected to report four settings: `cache_type_k`, `cache_type_v`, `flash_attn` and `gpu_layers`. Python accepts Java's values for these and lists them in `unverified_settings`, so it is clear that they were not checked.
+
+### How generate works
+
+1. Check that a model is connected and that it is the one Java asked for.
+2. Check for a free slot. If all are in use, return `BUSY` at once. There is no waiting line.
+3. Send one request to `llama-server`, with the messages, sampling settings and optional output rule (a JSON schema or a GBNF grammar).
+4. Collect the reply piece by piece as it arrives.
+5. Return the exact text, the reason it stopped, the token counts and the speed.
+
+Special cases:
+
+- **Too slow:** after 120 seconds, or the limit Java sent, Python closes the connection and returns `TIMEOUT`.
+- **Cut off in the middle:** Python returns the part it received, with `finish_reason` set to `error`. The token counts are then empty.
+- **No reply at all:** Python returns an error code.
+
+### What it never does
+
+- It never retries. Java decides that.
+- It never saves old replies and reuses them.
+- It never reads meaning from a reply or changes it.
+- It never calls Java.
+
+### Error codes
+
+| Code | Meaning | Can Java retry? |
+|---|---|---|
+| `BAD_REQUEST` | The request is wrong | No |
+| `UNAUTHORIZED` | The token is missing or wrong | No |
+| `CONTRACT_MISMATCH` | Wrong contract version | No |
+| `NOT_FOUND` | No such address | No |
+| `ATTACH_MISMATCH` | The running model or server is not the expected one | No |
+| `CONTEXT_OVERFLOW` | The prompt is too long for the model | No |
+| `CONSTRAINT_REJECTED` | The server refused the schema or grammar | No |
+| `BUSY` | All slots are in use | Yes |
+| `SERVER_UNREACHABLE` | `llama-server` is not connected, not ready or failed | Yes |
+| `TIMEOUT` | The reply took too long | Yes |
+| `INTERNAL_ERROR` | A bug in the Python service | No |
+
+### Which file does what
+
+All of these are in [python/src/hp_inference/](../../python/src/hp_inference/).
+
+| File | Job |
+|---|---|
+| `__main__.py` | Starts the service and reads the token |
+| `app.py` | Builds the service and applies the checks made on every request |
+| `routers/` | Defines the five addresses |
+| `models.py` | Describes every request and response |
+| `runtime.py` | Holds the attach, detach and generate logic |
+| `llama_client.py` | The only file that talks to `llama-server` |
+| `errors.py` | Lists the 11 error codes |
+| `settings.py` | Holds the port, server address and time limits |
+
+## 5. API description for Java (R0-Z5)
+
+**What:** `inference.yaml` describes exactly what Java can send and what it gets back. The Java side can be built from this file.
+
+**How:** the file is generated from the Python code. A test compares the two and fails if they differ, so neither can change unnoticed. We checked this by changing the file on purpose: the test failed, and it passed again once the file was restored.
+
+**File:** [inference.yaml](../../contracts/openapi/inference.yaml)
+
+## How to check it yourself
+
+Run these in the `python/` folder:
+
+```text
+uv sync
+uv run pytest
+uv run ruff check .
+uv run ruff format --check .
+uv run mypy
+```
+
+After an approved API change, update the description file with `uv run tests/update_openapi.py`.
+
+## What is not final yet
+
+| Item | What is needed |
+|---|---|
+| Real `llama-server` behaviour: its addresses, error messages, version text and readable settings | The real-server test (R0-Z6). The code currently follows what we expect. |
+| Small hashing details, such as how to handle decimals with more than six digits | Sachin's agreement, and matching Java results |
+| The 120 s and 60 s time limits | The Week-6 benchmark |
+| GPU memory in `status` | Not measured yet, so it is always empty |
+| Running on Ubuntu | Not tested yet |
+
+## What has not been started
+
+- The real-server test (R0-Z6)
+- `/v1/score` and its test (R0-Z7)
+- The list of candidate models (R0-Z8)
+- Background jobs, `hp_llmops`, `hp_analysis` and `hp_bfcl`
+
+The full task list is in [IMPLEMENTATION_ZEESHAN.md](../Implementation/IMPLEMENTATION_ZEESHAN.md).
