@@ -4,6 +4,7 @@ Never used for data collection. Paths and reply shapes imitate llama.cpp and are
 until the Week-2 smoke test (R0-Z6) records those of the locked build.
 """
 
+import contextlib
 import json
 import select
 import socket
@@ -89,11 +90,12 @@ class MockLlamaServer:
         self.stop()
 
     def stop(self) -> None:
-        """Stop listening. Later connections are refused."""
+        """Behave like a dead process: refuse new connections and close open ones."""
         if self._thread.is_alive():
             self._httpd.shutdown()
             self._thread.join()
         self._httpd.server_close()
+        self._httpd.close_connections()
 
     def script(self, *replies: Reply) -> None:
         self.replies.extend(replies)
@@ -141,6 +143,21 @@ class _Server(ThreadingHTTPServer):
     daemon_threads = True
     block_on_close = False
     mock: MockLlamaServer
+
+    def __init__(self, *args: Any) -> None:
+        super().__init__(*args)
+        self._connections: set[socket.socket] = set()
+
+    def get_request(self) -> tuple[socket.socket, Any]:
+        connection, address = super().get_request()
+        self._connections.add(connection)
+        return connection, address
+
+    def close_connections(self) -> None:
+        for connection in self._connections:
+            # Already closed by its handler, or by the peer.
+            with contextlib.suppress(OSError):
+                connection.shutdown(socket.SHUT_RDWR)
 
 
 def tokenize(text: str) -> list[int]:
