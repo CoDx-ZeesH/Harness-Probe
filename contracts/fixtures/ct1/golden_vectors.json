@@ -1,0 +1,449 @@
+{
+  "description": "CT-1 golden vectors shared by the Java and Python suites (CT1-T01, T08, T10, T15). Every vector is provisional until agreed with Sachin. Values are illustrative, not project settings.",
+  "canonical_json": [
+    {
+      "id": "empty_object",
+      "status": "provisional",
+      "covers": "7.3 rule 1",
+      "input": {},
+      "canonical": "{}",
+      "sha256": "44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"
+    },
+    {
+      "id": "nested_key_order",
+      "status": "provisional",
+      "covers": "rules 2-4; arrays keep their order",
+      "input": {
+        "b": {
+          "z": 1,
+          "a": [
+            3,
+            2,
+            1
+          ]
+        },
+        "a": null,
+        "B": true
+      },
+      "canonical": "{\"B\":true,\"a\":null,\"b\":{\"a\":[3,2,1],\"z\":1}}",
+      "sha256": "03cdd1841fd1804953fbfc7f8b0487b1d056145829790432fc5c7396388f06f6"
+    },
+    {
+      "id": "integers",
+      "status": "provisional",
+      "covers": "rule 3; beyond double precision",
+      "input": [
+        0,
+        -1,
+        9007199254740993
+      ],
+      "canonical": "[0,-1,9007199254740993]",
+      "sha256": "edc5c9a8a309ebd3204b0e2556900253d66e93bc1063020f05a681b747d245fc"
+    },
+    {
+      "id": "non_ascii_unescaped",
+      "status": "provisional",
+      "covers": "rule 6: no \\u for characters that can be written directly",
+      "input": {
+        "k": "h\u00e9llo \u0928\u092e \ud83d\ude00 \u2028 \u007f /"
+      },
+      "canonical": "{\"k\":\"h\u00e9llo \u0928\u092e \ud83d\ude00 \u2028 \u007f /\"}",
+      "sha256": "4f448cbe1419afd3f7374f902f01f56a43926595428a995bb5a602634c821e61"
+    },
+    {
+      "id": "short_escapes",
+      "status": "provisional",
+      "covers": "rule 6",
+      "input": "\"\\\b\f\n\r\t",
+      "canonical": "\"\\\"\\\\\\b\\f\\n\\r\\t\"",
+      "sha256": "ab6086922349fae3725e57bfecd541f125f3f9abce67c98b28f3c5d6281cd2eb"
+    },
+    {
+      "id": "control_hex_lowercase",
+      "status": "provisional",
+      "covers": "PROPOSAL: lowercase hex; CT-1 does not state the case",
+      "input": "\u0000\u001f",
+      "canonical": "\"\\u0000\\u001f\"",
+      "sha256": "3d27e9c838c2725b91760feaf1456b36aa570a6f3001dae7c8ad772f48429228"
+    },
+    {
+      "id": "code_point_key_order",
+      "status": "provisional",
+      "covers": "rule 2: U+FF5E before U+1F600; UTF-16 order would reverse them",
+      "input": {
+        "\ud83d\ude00": 1,
+        "\uff5e": 2
+      },
+      "canonical": "{\"\uff5e\":2,\"\ud83d\ude00\":1}",
+      "sha256": "676eced5da6311f3e768f35d0921b3e2759791654ea8e5adb3b281c6f405776d"
+    }
+  ],
+  "canonical_decimal": [
+    {
+      "status": "provisional",
+      "input": 0.0,
+      "encoded": "0.000000"
+    },
+    {
+      "status": "provisional",
+      "input": 1.0,
+      "encoded": "1.000000"
+    },
+    {
+      "status": "provisional",
+      "input": 1,
+      "encoded": "1.000000"
+    },
+    {
+      "status": "provisional",
+      "input": 0.8,
+      "encoded": "0.800000"
+    },
+    {
+      "status": "provisional",
+      "input": 1e-06,
+      "encoded": "0.000001"
+    },
+    {
+      "status": "provisional",
+      "input": -0.0,
+      "encoded": "0.000000"
+    }
+  ],
+  "canonical_decimal_rejected": [
+    {
+      "status": "provisional",
+      "input": 0.1234567,
+      "covers": "PROPOSAL: reject more than six digits, never round"
+    }
+  ],
+  "prompts_sha256": [
+    {
+      "id": "two_components",
+      "status": "provisional",
+      "covers": "8.3",
+      "input": {
+        "system_prompt": "Be exact.",
+        "role_fold_separator": "\n\n---\n\n"
+      },
+      "canonical": "{\"components\":{\"role_fold_separator\":\"\\n\\n---\\n\\n\",\"system_prompt\":\"Be exact.\"}}",
+      "sha256": "647f25fd0684108c84d9dc3bf6af995c3acac17d1f7331b082523730cd12aa60"
+    },
+    {
+      "id": "added_component",
+      "status": "provisional",
+      "covers": "8.3: a newly added component is covered",
+      "input": {
+        "system_prompt": "Be exact.",
+        "role_fold_separator": "\n\n---\n\n",
+        "new": ""
+      },
+      "canonical": "{\"components\":{\"new\":\"\",\"role_fold_separator\":\"\\n\\n---\\n\\n\",\"system_prompt\":\"Be exact.\"}}",
+      "sha256": "8d900ffc6e9ba5b1add8244ad0580e1fb35286fb3ccd19bf46bdc963b9263fb4"
+    }
+  ],
+  "comparability_key": [
+    {
+      "id": "base",
+      "status": "provisional",
+      "covers": "7.2",
+      "input": {
+        "model_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "prompts_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "sampling": {
+          "temperature": 0.0,
+          "top_p": 1.0,
+          "top_k": 0,
+          "max_tokens": 512,
+          "seed_policy": "task_seed",
+          "extra": {}
+        },
+        "llama_cpp_build": "b0000",
+        "ctx_per_slot": 4096,
+        "cache_type_k": "q8_0",
+        "cache_type_v": "q8_0",
+        "flash_attn": true
+      },
+      "canonical": "{\"cache_type_k\":\"q8_0\",\"cache_type_v\":\"q8_0\",\"ctx_per_slot\":4096,\"flash_attn\":true,\"key_version\":1,\"llama_cpp_build\":\"b0000\",\"model_sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"prompts_sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"sampling\":{\"extra\":{},\"max_tokens\":512,\"seed_policy\":\"task_seed\",\"temperature\":\"0.000000\",\"top_k\":0,\"top_p\":\"1.000000\"}}",
+      "sha256": "543a779ccafeb13b6020531e7aa13270dbe4dbfd80d0af6ba2263d04ba0d7aa8"
+    },
+    {
+      "id": "temperature_changed",
+      "status": "provisional",
+      "covers": "decimal encoding",
+      "input": {
+        "model_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "prompts_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "sampling": {
+          "temperature": 0.8,
+          "top_p": 1.0,
+          "top_k": 0,
+          "max_tokens": 512,
+          "seed_policy": "task_seed",
+          "extra": {}
+        },
+        "llama_cpp_build": "b0000",
+        "ctx_per_slot": 4096,
+        "cache_type_k": "q8_0",
+        "cache_type_v": "q8_0",
+        "flash_attn": true
+      },
+      "canonical": "{\"cache_type_k\":\"q8_0\",\"cache_type_v\":\"q8_0\",\"ctx_per_slot\":4096,\"flash_attn\":true,\"key_version\":1,\"llama_cpp_build\":\"b0000\",\"model_sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"prompts_sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"sampling\":{\"extra\":{},\"max_tokens\":512,\"seed_policy\":\"task_seed\",\"temperature\":\"0.800000\",\"top_k\":0,\"top_p\":\"1.000000\"}}",
+      "sha256": "33b188fda7843304f1eee85ae2725839239e31528e138b43f78746ed2bda2f53"
+    },
+    {
+      "id": "ctx_changed",
+      "status": "provisional",
+      "covers": "listed input",
+      "input": {
+        "model_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "prompts_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "sampling": {
+          "temperature": 0.0,
+          "top_p": 1.0,
+          "top_k": 0,
+          "max_tokens": 512,
+          "seed_policy": "task_seed",
+          "extra": {}
+        },
+        "llama_cpp_build": "b0000",
+        "ctx_per_slot": 2048,
+        "cache_type_k": "q8_0",
+        "cache_type_v": "q8_0",
+        "flash_attn": true
+      },
+      "canonical": "{\"cache_type_k\":\"q8_0\",\"cache_type_v\":\"q8_0\",\"ctx_per_slot\":2048,\"flash_attn\":true,\"key_version\":1,\"llama_cpp_build\":\"b0000\",\"model_sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"prompts_sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"sampling\":{\"extra\":{},\"max_tokens\":512,\"seed_policy\":\"task_seed\",\"temperature\":\"0.000000\",\"top_k\":0,\"top_p\":\"1.000000\"}}",
+      "sha256": "5a3c4accda3fb998f1f78eaad4603f37b0e4f6d2fe15b2c6a7cf6bb368ddf03c"
+    },
+    {
+      "id": "flash_attn_changed",
+      "status": "provisional",
+      "covers": "listed input",
+      "input": {
+        "model_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "prompts_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "sampling": {
+          "temperature": 0.0,
+          "top_p": 1.0,
+          "top_k": 0,
+          "max_tokens": 512,
+          "seed_policy": "task_seed",
+          "extra": {}
+        },
+        "llama_cpp_build": "b0000",
+        "ctx_per_slot": 4096,
+        "cache_type_k": "q8_0",
+        "cache_type_v": "q8_0",
+        "flash_attn": false
+      },
+      "canonical": "{\"cache_type_k\":\"q8_0\",\"cache_type_v\":\"q8_0\",\"ctx_per_slot\":4096,\"flash_attn\":false,\"key_version\":1,\"llama_cpp_build\":\"b0000\",\"model_sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"prompts_sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"sampling\":{\"extra\":{},\"max_tokens\":512,\"seed_policy\":\"task_seed\",\"temperature\":\"0.000000\",\"top_k\":0,\"top_p\":\"1.000000\"}}",
+      "sha256": "dc77f92172feae138a74207daa9ec3d58c14744f5bde8cd67bd60de3c419ca0e"
+    },
+    {
+      "id": "extra_values",
+      "status": "provisional",
+      "covers": "rule 5",
+      "input": {
+        "model_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "prompts_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "sampling": {
+          "temperature": 0.0,
+          "top_p": 1.0,
+          "top_k": 0,
+          "max_tokens": 512,
+          "seed_policy": "task_seed",
+          "extra": {
+            "b": true,
+            "a": 1,
+            "c": "x"
+          }
+        },
+        "llama_cpp_build": "b0000",
+        "ctx_per_slot": 4096,
+        "cache_type_k": "q8_0",
+        "cache_type_v": "q8_0",
+        "flash_attn": true
+      },
+      "canonical": "{\"cache_type_k\":\"q8_0\",\"cache_type_v\":\"q8_0\",\"ctx_per_slot\":4096,\"flash_attn\":true,\"key_version\":1,\"llama_cpp_build\":\"b0000\",\"model_sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"prompts_sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"sampling\":{\"extra\":{\"a\":1,\"b\":true,\"c\":\"x\"},\"max_tokens\":512,\"seed_policy\":\"task_seed\",\"temperature\":\"0.000000\",\"top_k\":0,\"top_p\":\"1.000000\"}}",
+      "sha256": "f66d660f2ec3a51cd83890398c97153224adce193cf3f7a7b3f976a09ec50b3e"
+    },
+    {
+      "id": "extra_null",
+      "status": "provisional",
+      "covers": "PROPOSAL: null is distinct from {}",
+      "input": {
+        "model_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "prompts_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "sampling": {
+          "temperature": 0.0,
+          "top_p": 1.0,
+          "top_k": 0,
+          "max_tokens": 512,
+          "seed_policy": "task_seed",
+          "extra": null
+        },
+        "llama_cpp_build": "b0000",
+        "ctx_per_slot": 4096,
+        "cache_type_k": "q8_0",
+        "cache_type_v": "q8_0",
+        "flash_attn": true
+      },
+      "canonical": "{\"cache_type_k\":\"q8_0\",\"cache_type_v\":\"q8_0\",\"ctx_per_slot\":4096,\"flash_attn\":true,\"key_version\":1,\"llama_cpp_build\":\"b0000\",\"model_sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"prompts_sha256\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"sampling\":{\"extra\":null,\"max_tokens\":512,\"seed_policy\":\"task_seed\",\"temperature\":\"0.000000\",\"top_k\":0,\"top_p\":\"1.000000\"}}",
+      "sha256": "97aef22f79577fb2a88eaa858e4248305d8dfd0096f9282ac749a0a1fd1d0ef9"
+    }
+  ],
+  "episode_id": [
+    {
+      "id": "w1_eval_007",
+      "status": "provisional",
+      "covers": "4.1",
+      "input": {
+        "model_id": "model_a",
+        "slice_id": "w1_files",
+        "split": "eval",
+        "task_id": "w1_files-eval-007",
+        "config_id": "H0",
+        "replicate_id": 0
+      },
+      "canonical": "{\"config_id\":\"H0\",\"model_id\":\"model_a\",\"replicate_id\":0,\"slice_id\":\"w1_files\",\"split\":\"eval\",\"task_id\":\"w1_files-eval-007\"}",
+      "sha256": "a3b628931fecda3cbe1cfc1ce3deaf2cec18f5fd09592f1f02d3b3ee984a1034"
+    }
+  ],
+  "enums": {
+    "status": "provisional",
+    "split": [
+      "calib",
+      "probe",
+      "eval",
+      "s4"
+    ],
+    "state": [
+      "A",
+      "B"
+    ],
+    "mechanism": [
+      "schema",
+      "parser",
+      "decoding"
+    ],
+    "config_id": [
+      "H0",
+      "schema_B",
+      "parser_B",
+      "decoding_B",
+      "inter_PB_DB"
+    ],
+    "execution_mode": [
+      "mock",
+      "real_inference"
+    ],
+    "slice_id": [
+      "w1_files",
+      "w2_calendar",
+      "w3_inventory",
+      "w4_ledger",
+      "ood_hospital",
+      "ood_smarthome",
+      "smoke_toy",
+      "bfcl_mt"
+    ],
+    "lineage": [
+      "qwen",
+      "llama",
+      "gemma",
+      "smollm",
+      "phi"
+    ],
+    "failure_reason": [
+      "format_budget",
+      "step_limit",
+      "context_overflow",
+      "goal_unmet",
+      "side_effect"
+    ]
+  },
+  "identifiers": {
+    "status": "provisional",
+    "exp_id": {
+      "valid": [
+        "EXP-0",
+        "EXP-9"
+      ],
+      "invalid": [
+        "EXP-10",
+        "exp-1",
+        "EXP-",
+        "EXP-1\n"
+      ]
+    },
+    "run_id": {
+      "valid": [
+        "run-20261218-093015-0a1b2c"
+      ],
+      "invalid": [
+        "run-20261218-093015-0A1B2C",
+        "an-20261218-093015-0a1b2c",
+        "run-20261218-093015-0a1b2"
+      ]
+    },
+    "analysis_id": {
+      "valid": [
+        "an-20261218-093015-0a1b2c"
+      ],
+      "invalid": [
+        "run-20261218-093015-0a1b2c"
+      ]
+    },
+    "task_id": {
+      "valid": [
+        "w1_files-eval-007",
+        "ood_hospital-s4-049"
+      ],
+      "invalid": [
+        "w1_files-eval-7",
+        "w9_x-eval-007",
+        "w1_files-test-007"
+      ]
+    },
+    "prefix_id": {
+      "valid": [
+        "w1_files-probe-003-p01"
+      ],
+      "invalid": [
+        "w1_files-probe-003-p1",
+        "w1_files-probe-003"
+      ]
+    },
+    "model_id": {
+      "valid": [
+        "model_a",
+        "qwen-0_5b",
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ],
+      "invalid": [
+        "",
+        "Model",
+        "qwen-0.5b",
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ]
+    },
+    "unit_id": {
+      "valid": [
+        "model_a-w1_files-schema"
+      ],
+      "invalid": [
+        "model_a-w1_files-schema_B",
+        "w1_files-schema"
+      ]
+    },
+    "episode_id": {
+      "valid": [
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ],
+      "invalid": [
+        "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ]
+    }
+  }
+}
