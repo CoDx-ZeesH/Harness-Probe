@@ -1,0 +1,59 @@
+# Copied from CT-1 12.2. Pending values stay null until the Week-6 benchmark (R3-Z1).
+# Values taken from the Master Specification where stated; pending values are null.
+schema_version: 1
+hardware_profiles:
+  - { id: laptop_6gb,        vram_gb: 6,    ram_gb: 16 }
+  - { id: cloud_colab_16gb,  vram_gb: 16,   ram_gb: null }
+  - { id: lab_32gb,          vram_gb: null, ram_gb: 32 }
+  - { id: cpu,               vram_gb: 0,    ram_gb: null }
+runtime_profiles:
+  - id: laptop_6gb
+    hardware_profile: laptop_6gb
+    slots: 2
+    ctx_per_slot: 4096
+    cache_type_k: q8_0
+    cache_type_v: q8_0
+    flash_attn: true
+    gpu_layers: all
+    status: ready
+    collection_allowed: true
+  - id: laptop_6gb_single
+    hardware_profile: laptop_6gb
+    slots: 1
+    ctx_per_slot: null          # pending Week-6 benchmark
+    cache_type_k: q8_0
+    cache_type_v: q8_0
+    flash_attn: true
+    gpu_layers: all
+    status: pending_benchmark
+    collection_allowed: true
+  - id: cloud_colab_16gb
+    hardware_profile: cloud_colab_16gb
+    slots: 4
+    ctx_per_slot: 4096
+    cache_type_k: q8_0
+    cache_type_v: q8_0
+    flash_attn: true
+    gpu_layers: all
+    status: ready
+    collection_allowed: true
+  - id: lab_32gb
+    hardware_profile: lab_32gb
+    slots: null                 # pending Week-6 benchmark
+    ctx_per_slot: null
+    cache_type_k: q8_0
+    cache_type_v: q8_0
+    flash_attn: true
+    gpu_layers: all
+    status: pending_benchmark
+    collection_allowed: true
+  - id: cpu_smoke
+    hardware_profile: cpu
+    slots: 1
+    ctx_per_slot: 2048
+    cache_type_k: f16
+    cache_type_v: f16
+    flash_attn: false
+    gpu_layers: 0
+    status: ready
+    collection_allowed: false

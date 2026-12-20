@@ -1,0 +1,5 @@
+# Placeholder. Authored and frozen by Nikhil in task R1-N2.
+# Mandatory components (CT-1 8.2): system_prompt, format_rules, schema_b_syntax,
+# parse_error_message, role_fold_separator.
+schema_version: 1
+components: {}
