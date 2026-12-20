@@ -1,0 +1,165 @@
+"""Request and response models (CT-3 sections 3.2 and 3.3). They generate ``inference.yaml``."""
+
+from typing import Annotated, Any, Literal
+
+from pydantic import ConfigDict, Field
+
+from hp_inference.contract_types import ContractModel, ModelId, Sha256Hex, Timestamp
+
+type RequestId = Annotated[
+    str,
+    Field(
+        pattern="^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+        description="Java-generated UUID, echoed unchanged.",
+    ),
+]
+
+
+class ApiModel(ContractModel):
+    model_config = ConfigDict(
+        strict=True, extra="forbid", frozen=True, allow_inf_nan=False, protected_namespaces=()
+    )
+
+
+# Runtime control
+
+
+class LaunchFacts(ApiModel):
+    """Facts of one concrete server. Exactly the fingerprint inputs (C3-D-1)."""
+
+    model_sha256: Sha256Hex
+    llama_cpp_build: str = Field(description="`release_tag` of `llama_cpp.lock`.")
+    llama_cpp_version: str = Field(description="`version_string` of `llama_cpp.lock`.")
+    slots: int = Field(ge=1)
+    ctx_per_slot: int = Field(ge=1)
+    cache_type_k: str
+    cache_type_v: str
+    flash_attn: bool
+    gpu_layers: int | Literal["all"]
+
+
+class AttachRequest(LaunchFacts):
+    """Every fact is the value Java expects of the running server."""
+
+    request_id: RequestId
+    model_id: ModelId
+    model_path: str = Field(min_length=1, description="Path of the GGUF file Java launched.")
+
+
+class AttachResponse(LaunchFacts):
+    request_id: RequestId
+    model_id: ModelId
+    server_fingerprint: Sha256Hex
+    unverified_settings: list[str] = Field(
+        description=(
+            "Request fields the running server does not expose. For these the values Java "
+            "declared at launch were accepted."
+        )
+    )
+
+
+class DetachRequest(ApiModel):
+    request_id: RequestId
+
+
+class DetachResponse(ApiModel):
+    request_id: RequestId
+
+
+class HealthResponse(ApiModel):
+    request_id: RequestId
+    status: Literal["ok"]
+    contract_version: int
+    timestamp: Timestamp
+
+
+class AttachedServer(ApiModel):
+    model_id: ModelId
+    server_fingerprint: Sha256Hex
+    slots: int
+    ctx_per_slot: int
+
+
+class GpuMemory(ApiModel):
+    used_mb: int
+    total_mb: int
+
+
+class StatusResponse(ApiModel):
+    request_id: RequestId
+    status: Literal["ok"]
+    contract_version: int
+    attached_server: AttachedServer | None
+    busy_slots: int = Field(description="Generation calls this service has in flight.")
+    tokens_per_second: float | None = Field(
+        description="Generation rate of the last completed call on the attached server."
+    )
+    gpu_memory: GpuMemory | None = Field(description="Not measured in v0: always null.")
+
+
+# Generation
+
+
+class Message(ApiModel):
+    role: Literal["system", "user", "assistant"]
+    content: str
+
+
+class NoConstraint(ApiModel):
+    kind: Literal["none"]
+
+
+class JsonSchemaConstraint(ApiModel):
+    kind: Literal["json_schema"]
+    json_schema: dict[str, Any]
+
+
+class GbnfConstraint(ApiModel):
+    kind: Literal["gbnf"]
+    gbnf: str
+
+
+type Constraint = Annotated[
+    NoConstraint | JsonSchemaConstraint | GbnfConstraint, Field(discriminator="kind")
+]
+
+
+class Sampling(ApiModel):
+    temperature: float
+    top_p: float
+    top_k: int
+    seed: int
+    max_tokens: int = Field(ge=1)
+
+
+class GenerateRequest(ApiModel):
+    request_id: RequestId
+    model_id: ModelId
+    messages: list[Message] = Field(min_length=1)
+    constraint: Constraint
+    sampling: Sampling
+    timeout_s: float | None = Field(
+        default=None, gt=0, description="Defaults to the service setting (provisional: 120 s)."
+    )
+
+
+class Timings(ApiModel):
+    """As reported by `llama-server`. Null when not reported."""
+
+    prompt_ms: float | None
+    prompt_per_second: float | None
+    predicted_ms: float | None
+    predicted_per_second: float | None
+
+
+class GenerateResponse(ApiModel):
+    request_id: RequestId
+    text: str = Field(description="The raw reply, unchanged. May be partial on `error`.")
+    finish_reason: Literal["stop", "length", "error"]
+    prompt_tokens: int | None = Field(description="Null only when `finish_reason` is `error`.")
+    completion_tokens: int | None = Field(description="Null only when `finish_reason` is `error`.")
+    timings: Timings
+    server_fingerprint: Sha256Hex
+    cached_prompt_tokens: int | None = Field(
+        default=None, description="Absent when `llama-server` does not report it."
+    )
