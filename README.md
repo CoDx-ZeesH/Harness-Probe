@@ -41,11 +41,11 @@ The experiments (EXP-0 to EXP-9) are defined in the Master Specification §15.
 | Model inference | Pinned `llama.cpp` (`llama-server`) running GGUF models |
 | Quality | JUnit 5, AssertJ, ArchUnit, Maven Enforcer, pytest, ruff, mypy; CI on Ubuntu and Windows |
 
-Three local processes: Java controller (`127.0.0.1:9090`), Python service (`127.0.0.1:9100`), `llama-server` (`127.0.0.1:8081`). Details: [`ARCHITECTURE.md`](./Docs/Architecture/ARCHITECTURE.md).
+Three local processes: Java controller (`127.0.0.1:9090`), Python service (`127.0.0.1:9100`), `llama-server` (`127.0.0.1:8081`). Details: [`ARCHITECTURE.md`](./docs/Architecture/ARCHITECTURE.md).
 
 ## 4. Repository Structure
 
-**This layout is planned, not yet created.** It comes from [`IMPLEMENTATION_MASTER_PLAN.md`](./Docs/Implementation/IMPLEMENTATION_MASTER_PLAN.md) §2.1 and is agreed by the team in the first task (R0-A1).
+**This layout is planned, not yet created.** It comes from [`IMPLEMENTATION_MASTER_PLAN.md`](./docs/Implementation/IMPLEMENTATION_MASTER_PLAN.md) §2.1 and is agreed by the team in the first task (R0-A1).
 
 | Path | Purpose |
 |---|---|
@@ -74,26 +74,26 @@ Three local processes: Java controller (`127.0.0.1:9090`), Python service (`127.
 | **Nikhil Wadhwani** | Harness mechanisms (`hp-mech`), episode loop, world framework, oracle, Files and Calendar worlds, prompts |
 | **Namrata Yadav** | Control Panel, run events, probe engine, cost tracking, QA workflow, Inventory and Ledger worlds |
 
-Full ownership table: [`IMPLEMENTATION_MASTER_PLAN.md`](./Docs/Implementation/IMPLEMENTATION_MASTER_PLAN.md) §3.
+Full ownership table: [`IMPLEMENTATION_MASTER_PLAN.md`](./docs/Implementation/IMPLEMENTATION_MASTER_PLAN.md) §3.
 
 ## 6. Getting Started
 
-New here? Read **[`GETTING_STARTED.md`](./Docs/GETTING_STARTED.md)** first. It explains which document to open, how the documents relate, and how to begin a task.
+New here? Read **[`GETTING_STARTED.md`](./docs/GETTING_STARTED.md)** first. It explains which document to open, how the documents relate, and how to begin a task.
 
 ## 7. Documentation Guide
 
 | Document | Purpose |
 |---|---|
 | Master Implementation Specification (PDF) | Research design, experiments, statistics, roadmap |
-| [`ARCHITECTURE.md`](./Docs/Architecture/ARCHITECTURE.md) | Processes, modules, technology, data flow |
-| [`DATA_CONTRACT_REGISTER.md`](./Docs/Contracts/DATA_CONTRACT_REGISTER.md) | Index of the data contracts, owners, priorities |
-| [`CT-1_SHARED_CONFIGURATION_AND_IDENTIFIERS.md`](./Docs/Contracts/CT-1_SHARED_CONFIGURATION_AND_IDENTIFIERS.md) | IDs, enums, provenance, hashes, config files |
-| [`CT-2_CORE_EXECUTION.md`](./Docs/Contracts/CT-2_CORE_EXECUTION.md) | Worlds, mechanisms, agent loop, oracle |
-| [`CT-3_JAVA_PYTHON_AND_MODEL_INFERENCE_APIS.md`](./Docs/Contracts/CT-3_JAVA_PYTHON_AND_MODEL_INFERENCE_APIS.md) | Java–Python API and model inference |
-| [`CT-4_PROBE_AND_EXPERIMENT_DATA.md`](./Docs/Contracts/CT-4_PROBE_AND_EXPERIMENT_DATA.md) | Probe and episode data, storage, cache, merge, freeze |
-| [`CT-5_RESULTS_AND_PANEL_INTERFACES.md`](./Docs/Contracts/CT-5_RESULTS_AND_PANEL_INTERFACES.md) | Run control, events, analysis outputs, predictor |
-| [`IMPLEMENTATION_MASTER_PLAN.md`](./Docs/Implementation/IMPLEMENTATION_MASTER_PLAN.md) | Team roadmap: phases, tasks, handoffs, checkpoints |
-| [`IMPLEMENTATION_SACHIN.md`](./Docs/Implementation/IMPLEMENTATION_SACHIN.md) · [`IMPLEMENTATION_NIKHIL.md`](./Docs/Implementation/IMPLEMENTATION_NIKHIL.md) · [`IMPLEMENTATION_ZEESHAN.md`](./Docs/Implementation/IMPLEMENTATION_ZEESHAN.md) · [`IMPLEMENTATION_NAMRATA.md`](./Docs/Implementation/IMPLEMENTATION_NAMRATA.md) | Individual implementation plans |
+| [`ARCHITECTURE.md`](./docs/Architecture/ARCHITECTURE.md) | Processes, modules, technology, data flow |
+| [`DATA_CONTRACT_REGISTER.md`](./docs/Contracts/DATA_CONTRACT_REGISTER.md) | Index of the data contracts, owners, priorities |
+| [`CT-1_SHARED_CONFIGURATION_AND_IDENTIFIERS.md`](./docs/Contracts/CT-1_SHARED_CONFIGURATION_AND_IDENTIFIERS.md) | IDs, enums, provenance, hashes, config files |
+| [`CT-2_CORE_EXECUTION.md`](./docs/Contracts/CT-2_CORE_EXECUTION.md) | Worlds, mechanisms, agent loop, oracle |
+| [`CT-3_JAVA_PYTHON_AND_MODEL_INFERENCE_APIS.md`](./docs/Contracts/CT-3_JAVA_PYTHON_AND_MODEL_INFERENCE_APIS.md) | Java–Python API and model inference |
+| [`CT-4_PROBE_AND_EXPERIMENT_DATA.md`](./docs/Contracts/CT-4_PROBE_AND_EXPERIMENT_DATA.md) | Probe and episode data, storage, cache, merge, freeze |
+| [`CT-5_RESULTS_AND_PANEL_INTERFACES.md`](./docs/Contracts/CT-5_RESULTS_AND_PANEL_INTERFACES.md) | Run control, events, analysis outputs, predictor |
+| [`IMPLEMENTATION_MASTER_PLAN.md`](./docs/Implementation/IMPLEMENTATION_MASTER_PLAN.md) | Team roadmap: phases, tasks, handoffs, checkpoints |
+| [`IMPLEMENTATION_SACHIN.md`](./docs/Implementation/IMPLEMENTATION_SACHIN.md) · [`IMPLEMENTATION_NIKHIL.md`](./docs/Implementation/IMPLEMENTATION_NIKHIL.md) · [`IMPLEMENTATION_ZEESHAN.md`](./docs/Implementation/IMPLEMENTATION_ZEESHAN.md) · [`IMPLEMENTATION_NAMRATA.md`](./docs/Implementation/IMPLEMENTATION_NAMRATA.md) | Individual implementation plans |
 
 Links assume these files sit next to this README. Update them if the team moves the documents into a folder.
 

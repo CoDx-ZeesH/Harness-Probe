@@ -1,0 +1,7 @@
+# Placeholder. Single source of truth for the Java-Python API (CT-3).
+# OpenAPI v0 is authored in task R0-Z5.
+openapi: 3.1.0
+info:
+  title: hp-python inference API
+  version: "0"
+paths: {}

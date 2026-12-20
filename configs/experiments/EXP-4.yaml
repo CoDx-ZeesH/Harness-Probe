@@ -1,0 +1,4 @@
+# Placeholder. Remaining required fields (CT-1 10.1) are authored in task R3-S1.
+schema_version: 1
+exp_id: EXP-4
+name: "Parser × Decoding Interaction"

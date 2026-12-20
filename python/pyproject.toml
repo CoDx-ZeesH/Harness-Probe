@@ -1,0 +1,6 @@
+# Placeholder. Pinned dependencies, build backend, tool settings and uv.lock: task R0-Z1.
+[project]
+name = "hp-python"
+version = "0.1.0"
+requires-python = "==3.12.*"
+dependencies = []

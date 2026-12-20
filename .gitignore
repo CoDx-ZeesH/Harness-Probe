@@ -1,0 +1,18 @@
+# Runtime data (IMPLEMENTATION_MASTER_PLAN.md 2.1)
+/data/
+
+# Machine-local configuration: machine_id, models_dir (CT-1)
+/configs/local.yaml
+
+# Pinned llama-server binaries are not committed
+/bin/*
+!/bin/.gitkeep
+
+# Build outputs
+target/
+__pycache__/
+*.egg-info/
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
