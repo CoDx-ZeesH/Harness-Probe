@@ -1,7 +1,818 @@
-# Placeholder. Single source of truth for the Java-Python API (CT-3).
-# OpenAPI v0 is authored in task R0-Z5.
+# Source of truth for the Java-Python API (CT-3 section 4.1). Must equal the schema the service
+# generates: CT3-T01 fails on any difference.
 openapi: 3.1.0
 info:
   title: hp-python inference API
-  version: "0"
-paths: {}
+  description: |
+    Java to Python API of Harness-Probe (CT-3). OpenAPI v0, not yet frozen.
+
+    - `/v1/score` is absent because the Week-2 P5 decision (R0-Z7) is pending. Its absence from v0 does
+      not mean that P5 is cut.
+    - Jobs, prediction and BFCL endpoints are added when they are implemented.
+    - The token is checked before the contract version, and both before the request itself.
+    - A missing or malformed `request_id`, or an unknown request field, is `BAD_REQUEST`.
+    - An unknown path, or a method a path does not support, is `NOT_FOUND`.
+  version: 0.1.0
+paths:
+  /v1/health:
+    get:
+      tags:
+      - runtime
+      summary: Health
+      description: Liveness and contract version of this service.
+      operationId: getHealth
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: request_id
+        in: query
+        required: true
+        schema:
+          $ref: '#/components/schemas/RequestId'
+      - name: x-hp-contract
+        in: header
+        required: true
+        schema:
+          type: string
+          description: 'Contract major version: `1`.'
+          title: X-Hp-Contract
+        description: 'Contract major version: `1`.'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '400':
+          description: '`BAD_REQUEST`, `CONTRACT_MISMATCH`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: '`UNAUTHORIZED`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: '`INTERNAL_ERROR`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /v1/runtime/status:
+    get:
+      tags:
+      - runtime
+      summary: Status
+      description: Attached server and telemetry. Makes no call to `llama-server`.
+      operationId: getRuntimeStatus
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: request_id
+        in: query
+        required: true
+        schema:
+          $ref: '#/components/schemas/RequestId'
+      - name: x-hp-contract
+        in: header
+        required: true
+        schema:
+          type: string
+          description: 'Contract major version: `1`.'
+          title: X-Hp-Contract
+        description: 'Contract major version: `1`.'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatusResponse'
+        '400':
+          description: '`BAD_REQUEST`, `CONTRACT_MISMATCH`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: '`UNAUTHORIZED`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: '`INTERNAL_ERROR`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /v1/runtime/attach:
+    post:
+      tags:
+      - runtime
+      summary: Attach
+      description: |-
+        Wait for `llama-server`, verify it and return its fingerprint.
+
+        A failed attach leaves no server attached. The readiness wait is 60 s (provisional) and does
+        not include hashing the model file.
+      operationId: attachRuntime
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: x-hp-contract
+        in: header
+        required: true
+        schema:
+          type: string
+          description: 'Contract major version: `1`.'
+          title: X-Hp-Contract
+        description: 'Contract major version: `1`.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttachRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachResponse'
+        '400':
+          description: '`BAD_REQUEST`, `CONTRACT_MISMATCH`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: '`UNAUTHORIZED`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '409':
+          description: '`ATTACH_MISMATCH`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: '`INTERNAL_ERROR`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '503':
+          description: '`SERVER_UNREACHABLE`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /v1/runtime/detach:
+    post:
+      tags:
+      - runtime
+      summary: Detach
+      description: Mark no server attached. Idempotent.
+      operationId: detachRuntime
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: x-hp-contract
+        in: header
+        required: true
+        schema:
+          type: string
+          description: 'Contract major version: `1`.'
+          title: X-Hp-Contract
+        description: 'Contract major version: `1`.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DetachRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DetachResponse'
+        '400':
+          description: '`BAD_REQUEST`, `CONTRACT_MISMATCH`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: '`UNAUTHORIZED`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: '`INTERNAL_ERROR`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /v1/generate:
+    post:
+      tags:
+      - inference
+      summary: Generate
+      description: Execute one model turn. No parsing, caching, queueing or retries.
+      operationId: generate
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: x-hp-contract
+        in: header
+        required: true
+        schema:
+          type: string
+          description: 'Contract major version: `1`.'
+          title: X-Hp-Contract
+        description: 'Contract major version: `1`.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GenerateRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GenerateResponse'
+        '400':
+          description: '`BAD_REQUEST`, `CONTRACT_MISMATCH`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: '`UNAUTHORIZED`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '409':
+          description: '`ATTACH_MISMATCH`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '422':
+          description: '`CONTEXT_OVERFLOW`, `CONSTRAINT_REJECTED`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '429':
+          description: '`BUSY`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: '`INTERNAL_ERROR`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '503':
+          description: '`SERVER_UNREACHABLE`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '504':
+          description: '`TIMEOUT`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+components:
+  schemas:
+    AttachRequest:
+      properties:
+        model_sha256:
+          $ref: '#/components/schemas/Sha256Hex'
+        llama_cpp_build:
+          type: string
+          title: Llama Cpp Build
+          description: '`release_tag` of `llama_cpp.lock`.'
+        llama_cpp_version:
+          type: string
+          title: Llama Cpp Version
+          description: '`version_string` of `llama_cpp.lock`.'
+        slots:
+          type: integer
+          minimum: 1.0
+          title: Slots
+        ctx_per_slot:
+          type: integer
+          minimum: 1.0
+          title: Ctx Per Slot
+        cache_type_k:
+          type: string
+          title: Cache Type K
+        cache_type_v:
+          type: string
+          title: Cache Type V
+        flash_attn:
+          type: boolean
+          title: Flash Attn
+        gpu_layers:
+          anyOf:
+          - type: integer
+          - type: string
+            const: all
+          title: Gpu Layers
+        request_id:
+          $ref: '#/components/schemas/RequestId'
+        model_id:
+          $ref: '#/components/schemas/ModelId'
+        model_path:
+          type: string
+          minLength: 1
+          title: Model Path
+          description: Path of the GGUF file Java launched.
+      additionalProperties: false
+      type: object
+      required:
+      - model_sha256
+      - llama_cpp_build
+      - llama_cpp_version
+      - slots
+      - ctx_per_slot
+      - cache_type_k
+      - cache_type_v
+      - flash_attn
+      - gpu_layers
+      - request_id
+      - model_id
+      - model_path
+      title: AttachRequest
+      description: Every fact is the value Java expects of the running server.
+    AttachResponse:
+      properties:
+        model_sha256:
+          $ref: '#/components/schemas/Sha256Hex'
+        llama_cpp_build:
+          type: string
+          title: Llama Cpp Build
+          description: '`release_tag` of `llama_cpp.lock`.'
+        llama_cpp_version:
+          type: string
+          title: Llama Cpp Version
+          description: '`version_string` of `llama_cpp.lock`.'
+        slots:
+          type: integer
+          minimum: 1.0
+          title: Slots
+        ctx_per_slot:
+          type: integer
+          minimum: 1.0
+          title: Ctx Per Slot
+        cache_type_k:
+          type: string
+          title: Cache Type K
+        cache_type_v:
+          type: string
+          title: Cache Type V
+        flash_attn:
+          type: boolean
+          title: Flash Attn
+        gpu_layers:
+          anyOf:
+          - type: integer
+          - type: string
+            const: all
+          title: Gpu Layers
+        request_id:
+          $ref: '#/components/schemas/RequestId'
+        model_id:
+          $ref: '#/components/schemas/ModelId'
+        server_fingerprint:
+          $ref: '#/components/schemas/Sha256Hex'
+        unverified_settings:
+          items:
+            type: string
+          type: array
+          title: Unverified Settings
+          description: Request fields the running server does not expose. For these the values Java declared
+            at launch were accepted.
+      type: object
+      required:
+      - model_sha256
+      - llama_cpp_build
+      - llama_cpp_version
+      - slots
+      - ctx_per_slot
+      - cache_type_k
+      - cache_type_v
+      - flash_attn
+      - gpu_layers
+      - request_id
+      - model_id
+      - server_fingerprint
+      - unverified_settings
+      title: AttachResponse
+    AttachedServer:
+      properties:
+        model_id:
+          $ref: '#/components/schemas/ModelId'
+        server_fingerprint:
+          $ref: '#/components/schemas/Sha256Hex'
+        slots:
+          type: integer
+          title: Slots
+        ctx_per_slot:
+          type: integer
+          title: Ctx Per Slot
+      type: object
+      required:
+      - model_id
+      - server_fingerprint
+      - slots
+      - ctx_per_slot
+      title: AttachedServer
+    Constraint:
+      oneOf:
+      - $ref: '#/components/schemas/NoConstraint'
+      - $ref: '#/components/schemas/JsonSchemaConstraint'
+      - $ref: '#/components/schemas/GbnfConstraint'
+      discriminator:
+        propertyName: kind
+        mapping:
+          gbnf: '#/components/schemas/GbnfConstraint'
+          json_schema: '#/components/schemas/JsonSchemaConstraint'
+          none: '#/components/schemas/NoConstraint'
+    DetachRequest:
+      properties:
+        request_id:
+          $ref: '#/components/schemas/RequestId'
+      additionalProperties: false
+      type: object
+      required:
+      - request_id
+      title: DetachRequest
+    DetachResponse:
+      properties:
+        request_id:
+          $ref: '#/components/schemas/RequestId'
+      type: object
+      required:
+      - request_id
+      title: DetachResponse
+    ErrorBody:
+      properties:
+        code:
+          $ref: '#/components/schemas/ErrorCode'
+        message:
+          type: string
+          title: Message
+        retryable:
+          type: boolean
+          title: Retryable
+        details:
+          additionalProperties: true
+          type: object
+          title: Details
+          description: 'BAD_REQUEST: `errors`, a list of {location, message} (absent when not applicable).
+            ATTACH_MISMATCH: `mismatches`, a list of {field, expected, actual}; `actual` is null when
+            the model file cannot be read. Every other code: empty.'
+      type: object
+      required:
+      - code
+      - message
+      - retryable
+      - details
+      title: ErrorBody
+    ErrorCode:
+      type: string
+      enum:
+      - BAD_REQUEST
+      - ATTACH_MISMATCH
+      - CONTEXT_OVERFLOW
+      - CONSTRAINT_REJECTED
+      - BUSY
+      - SERVER_UNREACHABLE
+      - TIMEOUT
+      - UNAUTHORIZED
+      - CONTRACT_MISMATCH
+      - NOT_FOUND
+      - INTERNAL_ERROR
+    ErrorEnvelope:
+      properties:
+        request_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Request Id
+          description: Echo of the request's. Null if it had none.
+        error:
+          $ref: '#/components/schemas/ErrorBody'
+      type: object
+      required:
+      - request_id
+      - error
+      title: ErrorEnvelope
+    GbnfConstraint:
+      properties:
+        kind:
+          type: string
+          const: gbnf
+          title: Kind
+        gbnf:
+          type: string
+          title: Gbnf
+      additionalProperties: false
+      type: object
+      required:
+      - kind
+      - gbnf
+      title: GbnfConstraint
+    GenerateRequest:
+      properties:
+        request_id:
+          $ref: '#/components/schemas/RequestId'
+        model_id:
+          $ref: '#/components/schemas/ModelId'
+        messages:
+          items:
+            $ref: '#/components/schemas/Message'
+          type: array
+          minItems: 1
+          title: Messages
+        constraint:
+          $ref: '#/components/schemas/Constraint'
+        sampling:
+          $ref: '#/components/schemas/Sampling'
+        timeout_s:
+          anyOf:
+          - type: number
+            exclusiveMinimum: 0.0
+          - type: 'null'
+          title: Timeout S
+          description: 'Defaults to the service setting (provisional: 120 s).'
+      additionalProperties: false
+      type: object
+      required:
+      - request_id
+      - model_id
+      - messages
+      - constraint
+      - sampling
+      title: GenerateRequest
+    GenerateResponse:
+      properties:
+        request_id:
+          $ref: '#/components/schemas/RequestId'
+        text:
+          type: string
+          title: Text
+          description: The raw reply, unchanged. May be partial on `error`.
+        finish_reason:
+          type: string
+          enum:
+          - stop
+          - length
+          - error
+          title: Finish Reason
+        prompt_tokens:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Prompt Tokens
+          description: Null only when `finish_reason` is `error`.
+        completion_tokens:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Completion Tokens
+          description: Null only when `finish_reason` is `error`.
+        timings:
+          $ref: '#/components/schemas/Timings'
+        server_fingerprint:
+          $ref: '#/components/schemas/Sha256Hex'
+        cached_prompt_tokens:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Cached Prompt Tokens
+          description: Absent when `llama-server` does not report it.
+      type: object
+      required:
+      - request_id
+      - text
+      - finish_reason
+      - prompt_tokens
+      - completion_tokens
+      - timings
+      - server_fingerprint
+      title: GenerateResponse
+    GpuMemory:
+      properties:
+        used_mb:
+          type: integer
+          title: Used Mb
+        total_mb:
+          type: integer
+          title: Total Mb
+      type: object
+      required:
+      - used_mb
+      - total_mb
+      title: GpuMemory
+    HealthResponse:
+      properties:
+        request_id:
+          $ref: '#/components/schemas/RequestId'
+        status:
+          type: string
+          const: ok
+          title: Status
+        contract_version:
+          type: integer
+          title: Contract Version
+        timestamp:
+          $ref: '#/components/schemas/Timestamp'
+      type: object
+      required:
+      - request_id
+      - status
+      - contract_version
+      - timestamp
+      title: HealthResponse
+    JsonSchemaConstraint:
+      properties:
+        kind:
+          type: string
+          const: json_schema
+          title: Kind
+        json_schema:
+          additionalProperties: true
+          type: object
+          title: Json Schema
+      additionalProperties: false
+      type: object
+      required:
+      - kind
+      - json_schema
+      title: JsonSchemaConstraint
+    Message:
+      properties:
+        role:
+          type: string
+          enum:
+          - system
+          - user
+          - assistant
+          title: Role
+        content:
+          type: string
+          title: Content
+      additionalProperties: false
+      type: object
+      required:
+      - role
+      - content
+      title: Message
+    ModelId:
+      type: string
+      pattern: ^[a-z0-9_-]{1,64}$
+    NoConstraint:
+      properties:
+        kind:
+          type: string
+          const: none
+          title: Kind
+      additionalProperties: false
+      type: object
+      required:
+      - kind
+      title: NoConstraint
+    RequestId:
+      type: string
+      pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+      description: Java-generated UUID, echoed unchanged.
+    Sampling:
+      properties:
+        temperature:
+          type: number
+          title: Temperature
+        top_p:
+          type: number
+          title: Top P
+        top_k:
+          type: integer
+          title: Top K
+        seed:
+          type: integer
+          title: Seed
+        max_tokens:
+          type: integer
+          minimum: 1.0
+          title: Max Tokens
+      additionalProperties: false
+      type: object
+      required:
+      - temperature
+      - top_p
+      - top_k
+      - seed
+      - max_tokens
+      title: Sampling
+    Sha256Hex:
+      type: string
+      pattern: ^[0-9a-f]{64}$
+    StatusResponse:
+      properties:
+        request_id:
+          $ref: '#/components/schemas/RequestId'
+        status:
+          type: string
+          const: ok
+          title: Status
+        contract_version:
+          type: integer
+          title: Contract Version
+        attached_server:
+          anyOf:
+          - $ref: '#/components/schemas/AttachedServer'
+          - type: 'null'
+        busy_slots:
+          type: integer
+          title: Busy Slots
+          description: Generation calls this service has in flight.
+        tokens_per_second:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Tokens Per Second
+          description: Generation rate of the last completed call on the attached server.
+        gpu_memory:
+          anyOf:
+          - $ref: '#/components/schemas/GpuMemory'
+          - type: 'null'
+          description: 'Not measured in v0: always null.'
+      type: object
+      required:
+      - request_id
+      - status
+      - contract_version
+      - attached_server
+      - busy_slots
+      - tokens_per_second
+      - gpu_memory
+      title: StatusResponse
+    Timestamp:
+      type: string
+      pattern: ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{3}Z$
+    Timings:
+      properties:
+        prompt_ms:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Prompt Ms
+        prompt_per_second:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Prompt Per Second
+        predicted_ms:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Predicted Ms
+        predicted_per_second:
+          anyOf:
+          - type: number
+          - type: 'null'
+          title: Predicted Per Second
+      type: object
+      required:
+      - prompt_ms
+      - prompt_per_second
+      - predicted_ms
+      - predicted_per_second
+      title: Timings
+      description: As reported by `llama-server`. Null when not reported.
+  securitySchemes:
+    HTTPBearer:
+      type: http
+      scheme: bearer
