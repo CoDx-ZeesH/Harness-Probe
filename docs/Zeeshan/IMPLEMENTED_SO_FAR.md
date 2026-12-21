@@ -39,6 +39,53 @@ All 209 normal tests pass on a Windows computer without a GPU. Another 20 tests 
 
 The list of things that still need a teammate's agreement is in [NEEDS_APPROVAL.md](NEEDS_APPROVAL.md).
 
+## Progress tracker
+
+**Last updated:** 2026-12-21, after R2-Z1
+
+This compares the work done with every task the [master plan](../Implementation/IMPLEMENTATION_MASTER_PLAN.md) gives Zeeshan. It is updated after each task.
+
+### Own tasks, R0 to R4
+
+| Task | What it is | Effort units | Status | Units done |
+|---|---|---|---|---|
+| R0-Z1 | `uv` project and package skeletons | 1 | ✅ Merged | 1 |
+| R0-Z2 | CT-1 types, canonical JSON, golden vectors | 2 | ✅ Merged | 2 |
+| R0-Z3 | `hp_inference` core | 3 | ✅ Merged | 3 |
+| R0-Z4 | `MockLlamaServer` | 1 | ✅ Merged | 1 |
+| R0-Z5 | OpenAPI v0 and drift check | 1 | ✅ Merged | 1 |
+| R0-Z6 | Week-2 smoke on a real `llama-server` | 2 | 🟡 Built, waiting for review and approval (PR #2) | 2 |
+| R0-Z7 | `/v1/score` and `P5ScoringTest` | 2 | 🟡 Built; keep-or-cut waits for T1–T5 (PR #3) | 2 |
+| R0-Z8 | Candidate `models.yaml` | 0.5 | ⬜ Not started | 0 |
+| R2-Z1 | Jobs API | 3 | 🟠 About 80%: `analysis` and `bfcl_pilot` jobs wait for R2-Z3 and R4-Z3 (PR #5) | 2.4 |
+| R2-Z2 | `hp_llmops` | 2 | 🟡 Built, waiting for review (PR #4) | 2 |
+| H12 (Z-4) | Synthetic CT-4 data and known answers | 2 | ⬜ Not started | 0 |
+| R2-Z3 | Analysis skeleton on synthetic data | 5 | ⬜ Not started | 0 |
+| R3-Z1 | Week-6 benchmark | 3 | ⬜ Not started | 0 |
+| R3-Z2 | Cross-machine consistency method | 1.5 | ⬜ Not started | 0 |
+| R3-Z3 | `power_sim.py` | 2 | ⬜ Not started | 0 |
+| R3-Z4 | `docs/prereg.md` | 2 | ⬜ Not started | 0 |
+| R4-Z1 | Roster lock and lineage | 1 | ⬜ Not started | 0 |
+| R4-Z2 | `OodHospitalEnv` | 2 | ⬜ Not started | 0 |
+| R4-Z3 | Optional BFCL bridge and pilot | 2 | ⬜ Not started | 0 |
+| R4-Z4 | Full analysis, predictors and serving endpoints | 10 | ⬜ Not started | 0 |
+| **Total** | | **47** | | **16.4** |
+
+### Overall
+
+| Method | Result |
+|---|---|
+| Task count (R2-Z1 counted as 0.8) | 8.8 of 20 tasks, about **42%** |
+| Effort-weighted, R0 to R4 | 16.4 of 47 units, about **35%** |
+| Effort-weighted, whole plan: adds about 20 units for shared and later work (R0-A2, R1-A1/A2, R2-A1, R4-A1 to A3, R5 monitoring analyses, R6 final statistics and predictor artifact) | 16.4 of about 67 units, about **25%** |
+
+### How to read it
+
+- The effort units are an estimate, not part of the plan. The plan does not size its tasks.
+- "Built" is not the same as approved. Only PR #1 is merged. PRs #2 to #5 need a review, and the open decisions are in [NEEDS_APPROVAL.md](NEEDS_APPROVAL.md). A task can lose units if a review asks for changes.
+- Shared gates (IC-0, the W3 contract freeze, IC-1 to IC-3) are not counted. They also depend on other team members.
+- The service side is mostly done. The analysis side, the larger half, has not started.
+
 ## 0. Repository structure
 
 **What:** the folders and starting files that the whole team works in.
