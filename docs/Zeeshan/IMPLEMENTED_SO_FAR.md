@@ -2,9 +2,9 @@
 
 **Last updated:** 2026-12-21
 
-**Covers:** the repository structure, and tasks R0-Z1 to R0-Z6 (the Python foundation and the real-server test)
+**Covers:** the repository structure, and tasks R0-Z1 to R0-Z7 (the Python foundation, the real-server test and P5 scoring)
 
-**Where the code is:** R0-Z1 to R0-Z5 are on `main` ([PR #1](https://github.com/CoDx-ZeesH/Harness-Probe/pull/1)). R0-Z6 is on branch `zeeshan/r0-real-server-smoke`.
+**Where the code is:** R0-Z1 to R0-Z5 are on `main` ([PR #1](https://github.com/CoDx-ZeesH/Harness-Probe/pull/1)). R0-Z6 is on branch `zeeshan/r0-real-server-smoke` and R0-Z7 on `zeeshan/r0-score`.
 
 This page explains the work in simple language. It is not a contract. If it disagrees with a file in [Contracts](../Contracts/), the contract is right.
 
@@ -31,8 +31,9 @@ Java is the boss. It never talks to the model directly. It asks the Python servi
 | R0-Z3 | The Python service | Done, on `main`; improved in R0-Z6 |
 | R0-Z5 | API description file for Java | Done, on `main` |
 | R0-Z6 | Test with a real `llama-server` | Measured; decisions need approval |
+| R0-Z7 | `/v1/score` for probe P5 | Built and tested; keep-or-cut decision open |
 
-All 162 normal tests pass on a Windows computer without a GPU. Another 10 tests run against a real `llama-server` with a small model, and they pass too. They are skipped unless you ask for them.
+All 171 normal tests pass on a Windows computer without a GPU. Another 16 tests run against a real `llama-server` with a small model, and they pass too. They are skipped unless you ask for them.
 
 The list of things that still need a teammate's agreement is in [NEEDS_APPROVAL.md](NEEDS_APPROVAL.md).
 
@@ -111,6 +112,8 @@ It also records every request it receives. This is how the tests prove that the 
 
 ### What it can do
 
+R0-Z3 built the first five requests below; R0-Z7 added `/v1/score`.
+
 | Request | In simple words |
 |---|---|
 | `GET /v1/health` | "Are you alive?" |
@@ -118,6 +121,7 @@ It also records every request it receives. This is how the tests prove that the 
 | `POST /v1/runtime/attach` | "Connect to this model, and check it is the right one." |
 | `POST /v1/runtime/detach` | "Forget the connected model." |
 | `POST /v1/generate` | "Send these messages to the model and give me its reply." |
+| `POST /v1/score` | "How likely is the model to write exactly this answer, token by token?" (added in R0-Z7) |
 
 ### What happens to every request
 
@@ -222,6 +226,28 @@ All of these are in [python/src/hp_inference/](../../python/src/hp_inference/).
 
 **Files:** [week2_smoke.md](../week2_smoke.md), [test_real_server.py](../../python/tests/test_real_server.py), [llama_cpp.lock](../../configs/llama_cpp.lock)
 
+## 7. P5 scoring (R0-Z7)
+
+**What:** probe P5 asks how likely the model is to write the correct tool call. `/v1/score` answers with one number per token: its log-probability. It is closer to 0 when the model finds the token more likely.
+
+**How:**
+
+1. Ask `llama-server` to split the correct answer into tokens.
+2. Force the model to write exactly those tokens, using a grammar that lists them.
+3. Read the model's own probability for each token. This is measured before any sampling rule or grammar, as P5 requires ("unconstrained").
+
+Python checks that every token has exactly one number. If one is missing, it returns `INTERNAL_ERROR` instead of a wrong or empty value.
+
+**What we learned:**
+
+- The same request gives exactly the same numbers when requests run one at a time.
+- When two requests run together, the numbers can differ slightly.
+- A character split over several tokens, such as some emoji, cannot be scored with this build.
+
+**Still open:** P5 is kept only if five checks (T1 to T5) from the Master Specification pass. That document is not in the repository, so the keep-or-cut decision waits for its exact wording.
+
+**Files:** [p5_scoring.md](../p5_scoring.md), [test_ct3_score.py](../../python/tests/test_ct3_score.py)
+
 ## How to check it yourself
 
 Run these in the `python/` folder:
@@ -240,7 +266,8 @@ After an approved API change, update the description file with `uv run tests/upd
 
 | Item | What is needed |
 |---|---|
-| The `llama.cpp` version and how it is started | Team approval, and the `/v1/score` test (R0-Z7) |
+| The `llama.cpp` version and how it is started | Team approval, and the P5 keep-or-cut decision |
+| Whether P5 stays in the project | The five P5 checks from the Master Specification |
 | Starting `llama-server` from Java | Sachin's launcher. In R0-Z6 it was started without Java |
 | Small hashing details, such as how to handle decimals with more than six digits | Sachin's agreement, and matching Java results |
 | The 120 s and 60 s time limits | The Week-6 benchmark |
@@ -249,7 +276,6 @@ After an approved API change, update the description file with `uv run tests/upd
 
 ## What has not been started
 
-- `/v1/score` and its test (R0-Z7)
 - The list of candidate models (R0-Z8)
 - Background jobs, `hp_llmops`, `hp_analysis` and `hp_bfcl`
 

@@ -31,6 +31,8 @@ def test_ct3_t01_version_and_endpoints() -> None:
         "POST /v1/runtime/attach",
         "POST /v1/runtime/detach",
         "POST /v1/generate",
+        # Present until the P5 decision: removed if P5ScoringTest fails (CT-3 section 3.3).
+        "POST /v1/score",
     }
 
 
@@ -78,4 +80,6 @@ def test_ct3_t01_requests_are_closed_and_responses_are_open() -> None:
         "NoConstraint",
         "JsonSchemaConstraint",
         "GbnfConstraint",
+        "ScoreRequest",
+        "ScoreSampling",
     }
