@@ -2,9 +2,9 @@
 
 **Last updated:** 2026-12-21
 
-**Covers:** the repository structure, and tasks R0-Z1 to R0-Z7 (the Python foundation, the real-server test and P5 scoring)
+**Covers:** the repository structure, tasks R0-Z1 to R0-Z7 (the Python foundation, the real-server test and P5 scoring), and R2-Z2 (model checks)
 
-**Where the code is:** R0-Z1 to R0-Z5 are on `main` ([PR #1](https://github.com/CoDx-ZeesH/Harness-Probe/pull/1)). R0-Z6 is on branch `zeeshan/r0-real-server-smoke` and R0-Z7 on `zeeshan/r0-score`.
+**Where the code is:** R0-Z1 to R0-Z5 are on `main` ([PR #1](https://github.com/CoDx-ZeesH/Harness-Probe/pull/1)). The later tasks are each on their own branch, waiting for review: R0-Z6 on `zeeshan/r0-real-server-smoke`, R0-Z7 on `zeeshan/r0-score`, R2-Z2 on `zeeshan/r2-llmops`.
 
 This page explains the work in simple language. It is not a contract. If it disagrees with a file in [Contracts](../Contracts/), the contract is right.
 
@@ -32,8 +32,9 @@ Java is the boss. It never talks to the model directly. It asks the Python servi
 | R0-Z5 | API description file for Java | Done, on `main` |
 | R0-Z6 | Test with a real `llama-server` | Measured; decisions need approval |
 | R0-Z7 | `/v1/score` for probe P5 | Built and tested; keep-or-cut decision open |
+| R2-Z2 | `hp_llmops`: model checks | Built and tested; VRAM numbers provisional until Week 6 |
 
-All 171 normal tests pass on a Windows computer without a GPU. Another 16 tests run against a real `llama-server` with a small model, and they pass too. They are skipped unless you ask for them.
+All 190 normal tests pass on a Windows computer without a GPU. Another 18 tests run against a real `llama-server` with a small model, and they pass too. They are skipped unless you ask for them.
 
 The list of things that still need a teammate's agreement is in [NEEDS_APPROVAL.md](NEEDS_APPROVAL.md).
 
@@ -52,7 +53,7 @@ The list of things that still need a teammate's agreement is in [NEEDS_APPROVAL.
 - **uv** installs Python 3.12 and the libraries. `uv.lock` records the exact version of each one.
 - **FastAPI** and **uvicorn** run the web service, **pydantic** checks the data, and **httpx** sends requests to `llama-server`.
 - **pytest** runs the tests, **ruff** checks code style, and **mypy** checks that types are used correctly.
-- There are four packages: `hp_inference`, `hp_llmops`, `hp_analysis` and `hp_bfcl`. Only `hp_inference` has working code. The other three are empty for now.
+- There are four packages: `hp_inference`, `hp_llmops`, `hp_analysis` and `hp_bfcl`. When R0-Z1 was done, only `hp_inference` had working code; `hp_llmops` was added in R2-Z2.
 
 **Files:** [pyproject.toml](../../python/pyproject.toml), [uv.lock](../../python/uv.lock)
 
@@ -248,6 +249,29 @@ Python checks that every token has exactly one number. If one is missing, it ret
 
 **Files:** [p5_scoring.md](../p5_scoring.md), [test_ct3_score.py](../../python/tests/test_ct3_score.py)
 
+## 8. Model checks: hp_llmops (R2-Z2)
+
+**What:** before a model is used, these tools check it. Later, the `model_verify` and `model_smoke` jobs will run them for Java and the Panel.
+
+**How:**
+
+| Tool | In simple words |
+|---|---|
+| GGUF reader | Opens the model file and reads its "label": number of layers, attention heads, longest context and chat template. It reads only the start of the file, so it takes under a second |
+| SHA-256 check | Calculates the file's fingerprint and compares it with the registry. If they differ, it stops with `MODEL_HASH_MISMATCH` |
+| System-role check | Tests whether the model's chat template accepts a "system" message. If not, Java must fold the system text into the user message (Gemma-style models) |
+| VRAM estimate | Predicts how much GPU memory a model needs: model file + conversation memory (KV cache) + a small extra |
+| Readiness smoke | Asks the running server three things: are you ready, are your settings right, can you write a short reply? |
+
+**What we learned:**
+
+- **KV cache:** the plan's formula gave exactly what `llama-server` reported, 51.00 MiB.
+- **Total VRAM:** on this laptop the estimates were within 9 MiB of real use.
+- **Overhead:** the extra amount (43 MiB) was measured on one small model only. Week 6 will measure it for every candidate model.
+- **System role:** our answer agrees with `llama-server`'s own.
+
+**Files:** [llmops_record.md](../llmops_record.md), the code in [python/src/hp_llmops/](../../python/src/hp_llmops/), and [test_llmops.py](../../python/tests/test_llmops.py)
+
 ## How to check it yourself
 
 Run these in the `python/` folder:
@@ -277,6 +301,6 @@ After an approved API change, update the description file with `uv run tests/upd
 ## What has not been started
 
 - The list of candidate models (R0-Z8)
-- Background jobs, `hp_llmops`, `hp_analysis` and `hp_bfcl`
+- Background jobs (R2-Z1), `hp_analysis` and `hp_bfcl`
 
 The full task list is in [IMPLEMENTATION_ZEESHAN.md](../Implementation/IMPLEMENTATION_ZEESHAN.md).
