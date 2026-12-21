@@ -1,10 +1,10 @@
 # What Zeeshan Has Implemented So Far
 
-**Last updated:** 2026-12-20
+**Last updated:** 2026-12-21
 
-**Covers:** the repository structure, and tasks R0-Z1 to R0-Z5 (the Python foundation)
+**Covers:** the repository structure, and tasks R0-Z1 to R0-Z6 (the Python foundation and the real-server test)
 
-**Where the code is:** branch `zeeshan/r0-python-foundation`, [PR #1](https://github.com/CoDx-ZeesH/Harness-Probe/pull/1), open and waiting for review
+**Where the code is:** R0-Z1 to R0-Z5 are on `main` ([PR #1](https://github.com/CoDx-ZeesH/Harness-Probe/pull/1)). R0-Z6 is on branch `zeeshan/r0-real-server-smoke`.
 
 This page explains the work in simple language. It is not a contract. If it disagrees with a file in [Contracts](../Contracts/), the contract is right.
 
@@ -25,13 +25,16 @@ Java is the boss. It never talks to the model directly. It asks the Python servi
 | Task | What it is | Status |
 |---|---|---|
 | Repository structure | Folders, Maven files and placeholder config files | Done, on `main` |
-| R0-Z1 | Python project setup | Done, in PR #1 |
-| R0-Z2 | Shared names, IDs and hashes | Done, in PR #1; some details need Sachin's agreement |
-| R0-Z4 | Fake `llama-server` for tests | Done, in PR #1 |
-| R0-Z3 | The Python service | Done, in PR #1; tested only with the fake server |
-| R0-Z5 | API description file for Java | Done, in PR #1 |
+| R0-Z1 | Python project setup | Done, on `main` |
+| R0-Z2 | Shared names, IDs and hashes | Done, on `main`; some details need Sachin's agreement |
+| R0-Z4 | Fake `llama-server` for tests | Done, on `main` |
+| R0-Z3 | The Python service | Done, on `main`; improved in R0-Z6 |
+| R0-Z5 | API description file for Java | Done, on `main` |
+| R0-Z6 | Test with a real `llama-server` | Measured; decisions need approval |
 
-All 162 automatic tests pass on a Windows computer, without a GPU. **The service has not yet talked to a real `llama-server` or a real model.**
+All 162 normal tests pass on a Windows computer without a GPU. Another 10 tests run against a real `llama-server` with a small model, and they pass too. They are skipped unless you ask for them.
+
+The list of things that still need a teammate's agreement is in [NEEDS_APPROVAL.md](NEEDS_APPROVAL.md).
 
 ## 0. Repository structure
 
@@ -137,7 +140,7 @@ Java starts `llama-server` and then tells Python what should be running. Python 
 5. If anything is different, return `ATTACH_MISMATCH` with the full list of differences. No model stays connected.
 6. If everything matches, save the connection and return the `server_fingerprint`.
 
-`llama-server` is not expected to report four settings: `cache_type_k`, `cache_type_v`, `flash_attn` and `gpu_layers`. Python accepts Java's values for these and lists them in `unverified_settings`, so it is clear that they were not checked.
+`llama-server` does not report four settings: `cache_type_k`, `cache_type_v`, `flash_attn` and `gpu_layers`. Python accepts Java's values for these and lists them in `unverified_settings`, so it is clear that they were not checked.
 
 ### How generate works
 
@@ -199,6 +202,26 @@ All of these are in [python/src/hp_inference/](../../python/src/hp_inference/).
 
 **File:** [inference.yaml](../../contracts/openapi/inference.yaml)
 
+## 6. Test with a real llama-server (R0-Z6)
+
+**What:** until now the service had only talked to the fake server. This task checked it against the real program, with a small real model on the laptop's GPU.
+
+**How:** we chose `llama.cpp` build `b13368`, started it with the `laptop_6gb` settings, and measured how it behaves. The important checks became automatic tests. The fake server now copies the real replies and error messages.
+
+**What we fixed:**
+
+- **Version check:** the real version text looks different from what we expected, so the comparison was corrected.
+- **Thinking text:** some models write their thoughts before the answer. The server was removing that text from the reply. Our service now asks it to leave the reply unchanged.
+- **Empty grammar:** the server silently ignored an empty grammar, so the reply had no rule at all. Our service now rejects it with `BAD_REQUEST`.
+
+**What we learned:**
+
+- `top_k = 0` really turns top-k off.
+- The context limit counts only the prompt, not the reply.
+- The same seed does not always give the same reply. The server's prompt cache is one cause and can be turned off. Running two requests at once is another.
+
+**Files:** [week2_smoke.md](../week2_smoke.md), [test_real_server.py](../../python/tests/test_real_server.py), [llama_cpp.lock](../../configs/llama_cpp.lock)
+
 ## How to check it yourself
 
 Run these in the `python/` folder:
@@ -217,7 +240,8 @@ After an approved API change, update the description file with `uv run tests/upd
 
 | Item | What is needed |
 |---|---|
-| Real `llama-server` behaviour: its addresses, error messages, version text and readable settings | The real-server test (R0-Z6). The code currently follows what we expect. |
+| The `llama.cpp` version and how it is started | Team approval, and the `/v1/score` test (R0-Z7) |
+| Starting `llama-server` from Java | Sachin's launcher. In R0-Z6 it was started without Java |
 | Small hashing details, such as how to handle decimals with more than six digits | Sachin's agreement, and matching Java results |
 | The 120 s and 60 s time limits | The Week-6 benchmark |
 | GPU memory in `status` | Not measured yet, so it is always empty |
@@ -225,7 +249,6 @@ After an approved API change, update the description file with `uv run tests/upd
 
 ## What has not been started
 
-- The real-server test (R0-Z6)
 - `/v1/score` and its test (R0-Z7)
 - The list of candidate models (R0-Z8)
 - Background jobs, `hp_llmops`, `hp_analysis` and `hp_bfcl`

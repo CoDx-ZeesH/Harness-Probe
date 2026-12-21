@@ -1,7 +1,7 @@
 """MockLlamaServer: CPU-only test double for ``llama-server`` (CT-3 section 3.5).
 
-Never used for data collection. Paths and reply shapes imitate llama.cpp and are provisional
-until the Week-2 smoke test (R0-Z6) records those of the locked build.
+Never used for data collection. Paths, reply shapes and error messages imitate build b13368
+(``docs/week2_smoke.md``).
 """
 
 import contextlib
@@ -15,6 +15,8 @@ from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from types import TracebackType
 from typing import Any, Literal, Self
+
+GRAMMAR_REJECTED = "Failed to initialize samplers: failed to parse grammar"
 
 type Fault = Literal[
     "grammar_rejected",
@@ -237,9 +239,9 @@ class _Handler(BaseHTTPRequestHandler):
         self._wait(reply.delay_s)
         match reply.fault:
             case "grammar_rejected":
-                return self._error(400, "Failed to parse grammar", "invalid_request_error")
+                return self._error(400, GRAMMAR_REJECTED, "invalid_request_error")
             case "context_overflow":
-                message = "the request exceeds the available context size"
+                message = "request (6030 tokens) exceeds the available context size (4096 tokens)"
                 return self._error(400, message, "exceed_context_size_error")
             case "server_error":
                 return self._error(500, "internal error", "server_error")
@@ -252,6 +254,7 @@ class _Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "text/event-stream")
         self.send_header("Transfer-Encoding", "chunked")
         self.end_headers()
+        self._event({"choices": [{"index": 0, "delta": {"role": "assistant", "content": None}}]})
         for text in reply.chunks:
             self._event({"choices": [{"index": 0, "delta": {"content": text}}]})
             self._wait(reply.chunk_delay_s)

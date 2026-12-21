@@ -1,6 +1,6 @@
 """CT3-T03 and CT3-T04, and ``mock`` versions of CT3-T07 to T09.
 
-The contract's own T07 to T09 need a real server (R0-Z6).
+The contract's own T07 to T09 are in test_real_server.py.
 """
 
 import json
@@ -43,6 +43,7 @@ def test_ct3_t03_kind_and_content_must_agree(attached: Service) -> None:
         {"kind": "json_schema", "json_schema": "{}"},
         {"kind": "gbnf"},
         {"kind": "gbnf", "gbnf": {}},
+        {"kind": "gbnf", "gbnf": ""},
         {"kind": "other"},
         {},
         None,
@@ -129,6 +130,7 @@ def test_ct3_t04_messages_and_sampling_are_sent_as_received(attached: Service) -
     for name, value in body["sampling"].items():
         assert sent[name] == value
     assert sent["top_k"] == 0
+    assert sent["reasoning_format"] == "none"
 
 
 @pytest.mark.parametrize("fault", ["drop_mid_reply", "error_mid_reply"])

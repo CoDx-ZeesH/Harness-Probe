@@ -1,6 +1,6 @@
 """Attach, detach and status against the mock.
 
-``mock`` versions of CT3-T06: the contract test itself needs a real server (R0-Z6).
+``mock`` versions of CT3-T06: the contract test itself is in test_real_server.py.
 """
 
 import hashlib
@@ -9,6 +9,8 @@ from typing import Any
 import pytest
 from conftest import Service, StartService
 from test_ct3_common_rules import assert_error
+
+BUILD = "build 0000, commit 0abc123"
 
 
 def mismatched(service: Service, **changes: object) -> dict[str, Any]:
@@ -25,7 +27,7 @@ def test_ct3_t06_mock_matching_server_gives_the_contract_fingerprint(service: Se
     canonical = (
         '{"cache_type_k":"q8_0","cache_type_v":"q8_0","ctx_per_slot":4096,"flash_attn":true,'
         '"gpu_layers":"all","llama_cpp_build":"b0000",'
-        '"llama_cpp_version":"version: 0000 (0abc123)",'
+        '"llama_cpp_version":"version: 0.0.0-dev (build 0000, commit 0abc123)",'
         f'"model_sha256":"{request["model_sha256"]}","slots":2}}'
     )
     assert body["server_fingerprint"] == hashlib.sha256(canonical.encode()).hexdigest()
@@ -43,7 +45,7 @@ def test_ct3_t06_mock_matching_server_gives_the_contract_fingerprint(service: Se
     ("field", "value", "actual"),
     [
         ("llama_cpp_build", "b0001", "b0000"),
-        ("llama_cpp_version", "version: 0000 (fffffff)", "0000 (0abc123)"),
+        ("llama_cpp_version", "version: 0.0.0-dev (build 0000, commit f)", BUILD),
         ("slots", 4, 2),
         ("ctx_per_slot", 2048, 4096),
     ],
@@ -72,7 +74,7 @@ def test_ct3_t06_mock_unparsable_build_is_a_mismatch(service: Service) -> None:
     service.mock.build_info = "custom"
     assert mismatched(service) == {
         "llama_cpp_build": ("b0000", "custom"),
-        "llama_cpp_version": ("version: 0000 (0abc123)", "custom"),
+        "llama_cpp_version": (f"version: 0.0.0-dev ({BUILD})", "custom"),
     }
 
 
