@@ -19,7 +19,7 @@ def events(response: httpx.Response) -> list[Any]:
 def test_chat_reply_is_streamed_as_scripted(mock: MockLlamaServer) -> None:
     mock.script(Reply(chunks=(" a", "\n b "), finish_reason="length", cached_prompt_tokens=4))
     received = events(httpx.post(mock.url + CHAT, json={"messages": []}))
-    text = "".join(e["choices"][0]["delta"].get("content", "") for e in received if e["choices"])
+    text = "".join(e["choices"][0]["delta"].get("content") or "" for e in received if e["choices"])
     assert text == " a\n b "
     assert received[-2]["choices"][0]["finish_reason"] == "length"
     assert received[-1]["usage"]["prompt_tokens_details"] == {"cached_tokens": 4}

@@ -19,7 +19,7 @@ from hp_inference.models import (
 )
 from hp_inference.settings import Settings
 
-# llama-server does not report these over HTTP (provisional until R0-Z6 closes CT3-OP-2).
+# llama-server does not report these over HTTP (measured on b13368, CT3-OP-2).
 _NEVER_EXPOSED = ["cache_type_k", "cache_type_v", "flash_attn", "gpu_layers"]
 
 
