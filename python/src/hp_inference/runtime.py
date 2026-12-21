@@ -3,6 +3,8 @@
 import asyncio
 import hashlib
 import os
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -16,6 +18,8 @@ from hp_inference.models import (
     GenerateRequest,
     GenerateResponse,
     LaunchFacts,
+    ScoreRequest,
+    ScoreResponse,
 )
 from hp_inference.settings import Settings
 
@@ -126,25 +130,43 @@ class Runtime:
         except TimeoutError as exc:
             raise ApiError("SERVER_UNREACHABLE", "llama-server did not become ready") from exc
 
-    async def generate(self, request: GenerateRequest) -> GenerateResponse:
+    @asynccontextmanager
+    async def _slot(self, model_id: str) -> AsyncIterator[AttachedServer]:
+        """Check the attached model and hold one slot for one upstream call."""
         server = self.attached
         if server is None:
             raise ApiError("SERVER_UNREACHABLE", "No server is attached")
-        if request.model_id != server.model_id:
+        if model_id != server.model_id:
             raise attach_mismatch(
-                "model_id is not the attached model",
-                [("model_id", request.model_id, server.model_id)],
+                "model_id is not the attached model", [("model_id", model_id, server.model_id)]
             )
         # Python is the only client of llama-server, so its own count is the busy-slot count.
         if self.in_flight >= server.slots:
             raise ApiError("BUSY", "All slots are busy")
         self.in_flight += 1
         try:
+            yield server
+        finally:
+            self.in_flight -= 1
+
+    async def score(self, request: ScoreRequest) -> ScoreResponse:
+        async with self._slot(request.model_id) as server:
+            result = await self._client.score(
+                request, server.ctx_per_slot, self._settings.generate_timeout_s
+            )
+        return ScoreResponse(
+            request_id=request.request_id,
+            tokens=result.tokens,
+            logprob_kind="unconstrained",
+            prompt_tokens=result.prompt_tokens,
+            server_fingerprint=server.server_fingerprint,
+        )
+
+    async def generate(self, request: GenerateRequest) -> GenerateResponse:
+        async with self._slot(request.model_id) as server:
             result = await self._client.chat(
                 request, request.timeout_s or self._settings.generate_timeout_s
             )
-        finally:
-            self.in_flight -= 1
 
         if self.attached is server and result.timings.predicted_per_second is not None:
             self.tokens_per_second = result.timings.predicted_per_second
