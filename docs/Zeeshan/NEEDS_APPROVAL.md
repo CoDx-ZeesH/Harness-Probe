@@ -23,5 +23,7 @@ Work continues while these are open, but each one must be agreed before its dead
 | 15 | Keep or cut P5 | Zeeshan | IC-0 | Open |
 | 16 | A template that folds the system text into the user turn by itself counts as `supports_system_role = true`, as llama.cpp decides | Nikhil | Week-3 freeze | Open |
 | 17 | VRAM overhead and the accepted tolerance, measured per candidate model | Zeeshan | Week 6 | Open |
+| 18 | Job states `queued`, `running`, `succeeded`, `failed`, `cancelled` (CT-3 derived 6.7) | Sachin, Zeeshan | Week-3 freeze | Open |
+| 19 | Job choices left to the implementer: one job at a time, jobs kept in memory only, batch item fields, `model_verify` input, a SHA-256 mismatch reported instead of failing the job | Sachin, Namrata | Week 5 (handoff H10) | Open |
 
-The measurements behind items 5 to 10 are in [week2_smoke.md](../week2_smoke.md), those behind items 11 to 15 in [p5_scoring.md](../p5_scoring.md), and those behind items 16 and 17 in [llmops_record.md](../llmops_record.md).
+The measurements behind items 5 to 10 are in [week2_smoke.md](../week2_smoke.md), those behind items 11 to 15 in [p5_scoring.md](../p5_scoring.md), those behind items 16 and 17 in [llmops_record.md](../llmops_record.md), and those behind items 18 and 19 in [jobs_record.md](../jobs_record.md).
