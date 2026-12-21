@@ -1,4 +1,5 @@
-"""CT3-T06 to T09, T12 (service side) and T13 against a real ``llama-server`` and a small model.
+"""CT3-T06 to T09, T12 (service side), T13 and hp_llmops, against a real ``llama-server``
+and a small model.
 
 Skipped unless both variables are set:
 
@@ -8,6 +9,7 @@ Skipped unless both variables are set:
 ``HP_REAL_CPU=1`` uses the ``cpu_smoke`` settings instead of ``laptop_6gb``.
 """
 
+import asyncio
 import hashlib
 import json
 import os
@@ -28,7 +30,12 @@ from conftest import TOKEN, serve
 from test_ct3_common_rules import assert_error
 
 from hp_inference.app import create_app
+from hp_inference.llama_client import LlamaClient
 from hp_inference.settings import Settings
+from hp_llmops.gguf import read_metadata
+from hp_llmops.sha import file_sha256
+from hp_llmops.smoke import SmokeResult, run_smoke
+from hp_llmops.system_role import supports_system_role
 
 BINARY = os.environ.get("HP_REAL_LLAMA_SERVER")
 MODEL = os.environ.get("HP_REAL_MODEL")
@@ -106,9 +113,20 @@ def launch(log: Path, *extra: str) -> Iterator[RealServer]:
                 "llama_cpp_version": first_line,
                 **PROFILE,
             }
+            deadline = time.monotonic() + 60
+            while not _ready(http):
+                assert process.poll() is None and time.monotonic() < deadline, "not ready"
+                time.sleep(0.1)
             yield RealServer(f"http://127.0.0.1:{port}", facts, http)
         finally:
             process.terminate()
+
+
+def _ready(http: httpx.Client) -> bool:
+    try:
+        return http.get("/health").status_code == 200
+    except httpx.TransportError:
+        return False
 
 
 @dataclass
@@ -389,3 +407,38 @@ def test_score_timeout_frees_the_slot(client: Client, tmp_path: Path) -> None:
         assert short.attach().status_code == 200
         expect_error(score(short, target="word " * 3000), "TIMEOUT")
         assert wait_until(lambda: client.server.busy() == 0) < 2
+
+
+# hp_llmops against the real model and server
+
+
+def test_llmops_reads_what_the_server_reports(client: Client) -> None:
+    assert MODEL
+    metadata = read_metadata(MODEL)
+    models = client.server.http.get("/v1/models").json()
+    assert "data" in models, models
+    model = models["data"][0]["meta"]
+    assert metadata.n_ctx_train == model["n_ctx_train"]
+    props = client.server.http.get("/props").json()
+    assert metadata.chat_template is not None
+    # The server drops the template's final newline; the reader keeps the file's exact text.
+    assert metadata.chat_template.rstrip("\n") == props["chat_template"]
+    assert (
+        supports_system_role(metadata.chat_template)
+        is (props["chat_template_caps"]["supports_system_role"])
+    )
+    assert file_sha256(MODEL) == client.server.facts["model_sha256"]
+
+
+def test_llmops_readiness_smoke(client: Client) -> None:
+    async def run() -> SmokeResult:
+        llama = LlamaClient(client.server.url)
+        try:
+            return await run_smoke(
+                llama, "model_a", PROFILE["slots"], PROFILE["ctx_per_slot"], timeout_s=60
+            )
+        finally:
+            await llama.aclose()
+
+    result = asyncio.run(run())
+    assert result.passed, result.checks

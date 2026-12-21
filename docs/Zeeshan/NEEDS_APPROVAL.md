@@ -21,5 +21,7 @@ Work continues while these are open, but each one must be agreed before its dead
 | 13 | Gold calls avoid characters that are split across tokens | Nikhil, Namrata | Week-3 freeze | Open |
 | 14 | Whether score results are cached (CT4-OP-3) | Sachin, Namrata | Week 5 | Open |
 | 15 | Keep or cut P5 | Zeeshan | IC-0 | Open |
+| 16 | A template that folds the system text into the user turn by itself counts as `supports_system_role = true`, as llama.cpp decides | Nikhil | Week-3 freeze | Open |
+| 17 | VRAM overhead and the accepted tolerance, measured per candidate model | Zeeshan | Week 6 | Open |
 
-The measurements behind items 5 to 10 are in [week2_smoke.md](../week2_smoke.md), and those behind items 11 to 15 in [p5_scoring.md](../p5_scoring.md).
+The measurements behind items 5 to 10 are in [week2_smoke.md](../week2_smoke.md), those behind items 11 to 15 in [p5_scoring.md](../p5_scoring.md), and those behind items 16 and 17 in [llmops_record.md](../llmops_record.md).
