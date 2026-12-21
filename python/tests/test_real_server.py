@@ -442,3 +442,61 @@ def test_llmops_readiness_smoke(client: Client) -> None:
 
     result = asyncio.run(run())
     assert result.passed, result.checks
+
+
+# Jobs (CT3-T10, service side) against the real server
+
+
+def run_job(client: Client, body: dict[str, Any], watch: Callable[[], None] | None = None) -> Any:
+    response = client.http.post("/v1/jobs", json={"request_id": str(uuid.uuid4()), **body})
+    assert response.status_code == 200, response.text
+    job_id = response.json()["job_id"]
+    deadline = time.monotonic() + 120
+    while True:
+        status = client.http.get(f"/v1/jobs/{job_id}", params={"request_id": str(uuid.uuid4())})
+        if status.json()["state"] in ("succeeded", "failed", "cancelled"):
+            break
+        if watch is not None:
+            watch()
+        assert time.monotonic() < deadline
+        time.sleep(0.02)
+    result = client.http.get(f"/v1/jobs/{job_id}/result", params={"request_id": str(uuid.uuid4())})
+    return status.json(), result.json()
+
+
+def test_jobs_batch_stays_within_the_slots(attached: Client) -> None:
+    item = {
+        "messages": STORY,
+        "constraint": {"kind": "none"},
+        "sampling": {"temperature": 0.0, "top_p": 1.0, "top_k": 0, "seed": 1, "max_tokens": 64},
+    }
+    items = [{"item_key": f"k{i}", **item} for i in range(6)]
+    busiest: list[int] = []
+    status, result = run_job(
+        attached,
+        {"type": "generate_batch", "model_id": "model_a", "items": items},
+        watch=lambda: busiest.append(attached.server.busy()),
+    )
+    assert status["state"] == "succeeded", status
+    assert max(busiest) <= PROFILE["slots"]
+    replies = [i["reply"] for i in result["result"]["items"]]
+    assert [i["item_key"] for i in result["result"]["items"]] == [f"k{i}" for i in range(6)]
+    assert all(r["completion_tokens"] > 0 for r in replies)
+
+
+def test_jobs_model_verify_on_the_real_file(attached: Client) -> None:
+    facts = attached.server.facts
+    body = {
+        "type": "model_verify",
+        "model_id": "model_a",
+        "model_sha256": facts["model_sha256"],
+        **{k: facts[k] for k in ("model_path", "slots", "ctx_per_slot", "gpu_layers")},
+        **{k: facts[k] for k in ("cache_type_k", "cache_type_v")},
+    }
+    status, result = run_job(attached, body)
+    assert status["state"] == "succeeded", status
+    report = result["result"]
+    assert report["sha256_matches"] is True
+    assert report["supports_system_role"] is True
+    assert report["metadata"]["n_layers"] == 24
+    assert all(check["passed"] for check in report["readiness"]), report["readiness"]
