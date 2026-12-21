@@ -154,6 +154,45 @@ class GenerateRequest(RequestModel):
     )
 
 
+# Scoring
+
+
+class ScoreSampling(RequestModel):
+    seed: int | None = Field(
+        default=None, description="Passed on as received. It does not change the values."
+    )
+
+
+class ScoreRequest(RequestModel):
+    request_id: RequestId
+    model_id: ModelId
+    messages: list[Message] = Field(
+        min_length=1, description="Post-fold messages up to where the answer would begin."
+    )
+    target_text: str = Field(
+        min_length=1,
+        description=(
+            "The canonical gold call. Tokenised by the loaded model as plain text: text that "
+            "looks like a special token is not one."
+        ),
+    )
+    sampling: ScoreSampling | None = None
+
+
+class ScoredToken(ResponseModel):
+    token_id: int
+    token: str = Field(description="Text piece of the token.")
+    logprob: float = Field(description="Never null.")
+
+
+class ScoreResponse(ResponseModel):
+    request_id: RequestId
+    tokens: list[ScoredToken] = Field(description="One entry per token of `target_text`, in order.")
+    logprob_kind: Literal["unconstrained"]
+    prompt_tokens: int
+    server_fingerprint: Sha256Hex
+
+
 class Timings(ResponseModel):
     """As reported by `llama-server`. Null when not reported."""
 

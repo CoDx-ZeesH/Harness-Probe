@@ -6,8 +6,8 @@ info:
   description: |
     Java to Python API of Harness-Probe (CT-3). OpenAPI v0, not yet frozen.
 
-    - `/v1/score` is absent because the Week-2 P5 decision (R0-Z7) is pending. Its absence from v0 does
-      not mean that P5 is cut.
+    - `/v1/score` is kept only if `P5ScoringTest` passes (R0-Z7). The decision is pending; if P5 is
+      cut, the path is removed from this file.
     - Jobs, prediction and BFCL endpoints are added when they are implemented.
     - The token is checked before the contract version, and both before the request itself.
     - A missing or malformed `request_id`, or an unknown request field, is `BAD_REQUEST`.
@@ -275,6 +275,91 @@ paths:
                 $ref: '#/components/schemas/ErrorEnvelope'
         '422':
           description: '`CONTEXT_OVERFLOW`, `CONSTRAINT_REJECTED`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '429':
+          description: '`BUSY`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: '`INTERNAL_ERROR`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '503':
+          description: '`SERVER_UNREACHABLE`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '504':
+          description: '`TIMEOUT`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /v1/score:
+    post:
+      tags:
+      - inference
+      summary: Score
+      description: |-
+        Unconstrained log-probability of each token of `target_text` (probe P5).
+
+        `CONTEXT_OVERFLOW` when the prompt and the target together exceed `ctx_per_slot`.
+        `INTERNAL_ERROR` when a token gets no value: never null (P5 check T1). With build b13368 this
+        happens when `target_text` contains a character split across tokens. The service timeout
+        applies (provisional: 120 s).
+      operationId: score
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: x-hp-contract
+        in: header
+        required: true
+        schema:
+          type: string
+          description: 'Contract major version: `1`.'
+          title: X-Hp-Contract
+        description: 'Contract major version: `1`.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScoreRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScoreResponse'
+        '400':
+          description: '`BAD_REQUEST`, `CONTRACT_MISMATCH`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: '`UNAUTHORIZED`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '409':
+          description: '`ATTACH_MISMATCH`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '422':
+          description: '`CONTEXT_OVERFLOW`'
           content:
             application/json:
               schema:
@@ -738,6 +823,94 @@ components:
       - seed
       - max_tokens
       title: Sampling
+    ScoreRequest:
+      properties:
+        request_id:
+          $ref: '#/components/schemas/RequestId'
+        model_id:
+          $ref: '#/components/schemas/ModelId'
+        messages:
+          items:
+            $ref: '#/components/schemas/Message'
+          type: array
+          minItems: 1
+          title: Messages
+          description: Post-fold messages up to where the answer would begin.
+        target_text:
+          type: string
+          minLength: 1
+          title: Target Text
+          description: 'The canonical gold call. Tokenised by the loaded model as plain text: text that
+            looks like a special token is not one.'
+        sampling:
+          anyOf:
+          - $ref: '#/components/schemas/ScoreSampling'
+          - type: 'null'
+      additionalProperties: false
+      type: object
+      required:
+      - request_id
+      - model_id
+      - messages
+      - target_text
+      title: ScoreRequest
+    ScoreResponse:
+      properties:
+        request_id:
+          $ref: '#/components/schemas/RequestId'
+        tokens:
+          items:
+            $ref: '#/components/schemas/ScoredToken'
+          type: array
+          title: Tokens
+          description: One entry per token of `target_text`, in order.
+        logprob_kind:
+          type: string
+          const: unconstrained
+          title: Logprob Kind
+        prompt_tokens:
+          type: integer
+          title: Prompt Tokens
+        server_fingerprint:
+          $ref: '#/components/schemas/Sha256Hex'
+      type: object
+      required:
+      - request_id
+      - tokens
+      - logprob_kind
+      - prompt_tokens
+      - server_fingerprint
+      title: ScoreResponse
+    ScoreSampling:
+      properties:
+        seed:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Seed
+          description: Passed on as received. It does not change the values.
+      additionalProperties: false
+      type: object
+      title: ScoreSampling
+    ScoredToken:
+      properties:
+        token_id:
+          type: integer
+          title: Token Id
+        token:
+          type: string
+          title: Token
+          description: Text piece of the token.
+        logprob:
+          type: number
+          title: Logprob
+          description: Never null.
+      type: object
+      required:
+      - token_id
+      - token
+      - logprob
+      title: ScoredToken
     Sha256Hex:
       type: string
       pattern: ^[0-9a-f]{64}$

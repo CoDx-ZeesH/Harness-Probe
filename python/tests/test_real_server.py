@@ -1,4 +1,4 @@
-"""CT3-T06 to T09 and CT3-T13 against a real ``llama-server`` and a small model.
+"""CT3-T06 to T09, T12 (service side) and T13 against a real ``llama-server`` and a small model.
 
 Skipped unless both variables are set:
 
@@ -146,8 +146,15 @@ class Client:
 
 
 @contextmanager
-def service_for(server: RealServer, data_dir: Path) -> Iterator[Client]:
-    settings = Settings(api_token=TOKEN, data_dir=data_dir, llama_url=server.url)
+def service_for(
+    server: RealServer, data_dir: Path, generate_timeout_s: float = 120
+) -> Iterator[Client]:
+    settings = Settings(
+        api_token=TOKEN,
+        data_dir=data_dir,
+        llama_url=server.url,
+        generate_timeout_s=generate_timeout_s,
+    )
     with serve(create_app(settings), client_timeout_s=130) as http:
         yield Client(http, server)
 
@@ -312,3 +319,73 @@ def test_thinking_text_stays_in_the_reply(tmp_path: Path) -> None:
         assert reply["choices"][0]["message"]["content"] == "answer"
         text = running.generate(constraint={"kind": "gbnf", "gbnf": grammar}).json()["text"]
         assert text == "<think>\nplan\n</think>\n\nanswer"
+
+
+# /v1/score (CT3-T12, service side: P5 checks T1, T3 one call at a time, T5)
+
+GOLD = '{"name": "list_files", "arguments": {"path": "/home"}}'
+ASK = [
+    {"role": "system", "content": "Reply with a JSON tool call."},
+    {"role": "user", "content": "List the files in /home."},
+]
+
+
+def score(client: Client, target: str = GOLD, **changes: object) -> httpx.Response:
+    body = {
+        "request_id": str(uuid.uuid4()),
+        "model_id": "model_a",
+        "messages": ASK,
+        "target_text": target,
+        **changes,
+    }
+    return client.http.post("/v1/score", json=body)
+
+
+def test_ct3_t12_one_value_per_token(attached: Client) -> None:
+    response = score(attached)
+    assert response.status_code == 200, response.text
+    result = response.json()
+    tokens = attached.server.http.post(
+        "/tokenize", json={"content": GOLD, "with_pieces": True, "parse_special": False}
+    ).json()["tokens"]
+    assert [t["token_id"] for t in result["tokens"]] == [t["id"] for t in tokens]
+    assert [t["token"] for t in result["tokens"]] == [t["piece"] for t in tokens]
+    assert all(t["logprob"] <= 0 for t in result["tokens"])
+    assert result["logprob_kind"] == "unconstrained"
+
+
+def test_ct3_t12_values_are_unconstrained(attached: Client) -> None:
+    """The first value equals the model's own probability of that token, without any grammar."""
+    first = score(attached).json()["tokens"][0]
+    template = attached.server.http.post("/apply-template", json={"messages": ASK}).json()
+    free = attached.server.http.post(
+        "/completion",
+        json={"prompt": template["prompt"], "n_predict": 1, "n_probs": 200, "temperature": 0},
+    ).json()
+    candidates = free["completion_probabilities"][0]["top_logprobs"]
+    # Not what the model would choose: forcing really happened.
+    assert candidates[0]["id"] != first["token_id"]
+    (match,) = [c for c in candidates if c["id"] == first["token_id"]]
+    assert match["logprob"] == pytest.approx(first["logprob"], abs=1e-6)
+
+
+def test_ct3_t12_repeats_one_at_a_time_are_identical(attached: Client) -> None:
+    runs = [score(attached, sampling={"seed": seed}).json()["tokens"] for seed in (1, 2, 3)]
+    assert runs[0] == runs[1] == runs[2]
+
+
+def test_score_character_split_across_tokens_is_internal_error(attached: Client) -> None:
+    # Both characters are tokenised as two or more byte pieces by Qwen2.5.
+    expect_error(score(attached, target="\U0001f9ec \U00020000"), "INTERNAL_ERROR")
+
+
+def test_score_context_overflow(attached: Client) -> None:
+    expect_error(score(attached, target="word " * PROFILE["ctx_per_slot"]), "CONTEXT_OVERFLOW")
+    assert attached.server.busy() == 0
+
+
+def test_score_timeout_frees_the_slot(client: Client, tmp_path: Path) -> None:
+    with service_for(client.server, tmp_path, generate_timeout_s=0.5) as short:
+        assert short.attach().status_code == 200
+        expect_error(score(short, target="word " * 3000), "TIMEOUT")
+        assert wait_until(lambda: client.server.busy() == 0) < 2

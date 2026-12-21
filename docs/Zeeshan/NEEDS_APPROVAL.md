@@ -16,5 +16,10 @@ Work continues while these are open, but each one must be agreed before its dead
 | 8 | Start the server with `--no-cache-prompt` and `--min-p 0` | Sachin | Any data collection | Open |
 | 9 | Accept that parallel requests can change replies slightly | Whole team | Any data collection | Open |
 | 10 | How to score a reply cut off by the context limit | Nikhil | Week-3 freeze | Open |
+| 11 | Exact wording of P5 checks T1 to T5, from the Master Specification | Zeeshan | IC-0 (end of Week 2) | Open |
+| 12 | Tolerance ε for P5 check T3, and whether P5 requests run one at a time | Namrata | IC-0 | Open |
+| 13 | Gold calls avoid characters that are split across tokens | Nikhil, Namrata | Week-3 freeze | Open |
+| 14 | Whether score results are cached (CT4-OP-3) | Sachin, Namrata | Week 5 | Open |
+| 15 | Keep or cut P5 | Zeeshan | IC-0 | Open |
 
-The measurements behind items 5 to 10 are in [week2_smoke.md](../week2_smoke.md).
+The measurements behind items 5 to 10 are in [week2_smoke.md](../week2_smoke.md), and those behind items 11 to 15 in [p5_scoring.md](../p5_scoring.md).

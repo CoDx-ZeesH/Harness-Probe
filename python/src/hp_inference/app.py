@@ -26,8 +26,8 @@ API_VERSION = "0.1.0"
 DESCRIPTION = """\
 Java to Python API of Harness-Probe (CT-3). OpenAPI v0, not yet frozen.
 
-- `/v1/score` is absent because the Week-2 P5 decision (R0-Z7) is pending. Its absence from v0 does
-  not mean that P5 is cut.
+- `/v1/score` is kept only if `P5ScoringTest` passes (R0-Z7). The decision is pending; if P5 is
+  cut, the path is removed from this file.
 - Jobs, prediction and BFCL endpoints are added when they are implemented.
 - The token is checked before the contract version, and both before the request itself.
 - A missing or malformed `request_id`, or an unknown request field, is `BAD_REQUEST`.
