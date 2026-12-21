@@ -8,7 +8,10 @@ info:
 
     - `/v1/score` is kept only if `P5ScoringTest` passes (R0-Z7). The decision is pending; if P5 is
       cut, the path is removed from this file.
-    - Jobs, prediction and BFCL endpoints are added when they are implemented.
+    - Jobs: `generate_batch`, `model_verify` and `model_smoke` are implemented. `analysis` and
+      `bfcl_pilot` are added with `hp_analysis` and `hp_bfcl`. One job runs at a time; job records
+      and events are kept in memory while the service runs.
+    - Prediction and BFCL endpoints are added when they are implemented.
     - The token is checked before the contract version, and both before the request itself.
     - A missing or malformed `request_id`, or an unknown request field, is `BAD_REQUEST`.
     - An unknown path, or a method a path does not support, is `NOT_FOUND`.
@@ -388,6 +391,349 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorEnvelope'
+  /v1/jobs:
+    post:
+      tags:
+      - jobs
+      summary: Submit
+      description: |-
+        Submit a job. One job runs at a time, in submission order; the others wait in `queued`.
+
+        A retried submit may create a second job (derived rule 6.2).
+      operationId: submitJob
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: x-hp-contract
+        in: header
+        required: true
+        schema:
+          type: string
+          description: 'Contract major version: `1`.'
+          title: X-Hp-Contract
+        description: 'Contract major version: `1`.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+              - $ref: '#/components/schemas/GenerateBatchJob'
+              - $ref: '#/components/schemas/ModelVerifyJob'
+              - $ref: '#/components/schemas/ModelSmokeJob'
+              discriminator:
+                propertyName: type
+                mapping:
+                  generate_batch: '#/components/schemas/GenerateBatchJob'
+                  model_verify: '#/components/schemas/ModelVerifyJob'
+                  model_smoke: '#/components/schemas/ModelSmokeJob'
+              title: Body
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobSubmitted'
+        '400':
+          description: '`BAD_REQUEST`, `CONTRACT_MISMATCH`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: '`UNAUTHORIZED`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: '`INTERNAL_ERROR`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /v1/jobs/{job_id}:
+    get:
+      tags:
+      - jobs
+      summary: Status
+      description: State, progress, timestamps and any error. Jobs are kept while the service runs.
+      operationId: getJob
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Job Id
+      - name: request_id
+        in: query
+        required: true
+        schema:
+          $ref: '#/components/schemas/RequestId'
+      - name: x-hp-contract
+        in: header
+        required: true
+        schema:
+          type: string
+          description: 'Contract major version: `1`.'
+          title: X-Hp-Contract
+        description: 'Contract major version: `1`.'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobStatus'
+        '400':
+          description: '`BAD_REQUEST`, `CONTRACT_MISMATCH`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: '`UNAUTHORIZED`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: '`NOT_FOUND`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: '`INTERNAL_ERROR`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /v1/jobs/{job_id}/events:
+    get:
+      tags:
+      - jobs
+      summary: Events
+      operationId: getJobEvents
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Job Id
+      - name: request_id
+        in: query
+        required: true
+        schema:
+          $ref: '#/components/schemas/RequestId'
+      - name: last-event-id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            minimum: 0
+          - type: 'null'
+          description: Resume after this sequence number (CT-5 derived 7.10).
+          title: Last-Event-Id
+        description: Resume after this sequence number (CT-5 derived 7.10).
+      - name: x-hp-contract
+        in: header
+        required: true
+        schema:
+          type: string
+          description: 'Contract major version: `1`.'
+          title: X-Hp-Contract
+        description: 'Contract major version: `1`.'
+      responses:
+        '200':
+          description: '`text/event-stream`. Each event has `id:` (its sequence number, increasing from
+            1), `event:` (`state`, `progress` or `log`) and `data:` (JSON with `seq`, `timestamp`, `type`
+            and `payload`). The first event is the `queued` state. Payloads: state `{state, error?}`,
+            progress `{done, total}`, log `{message}`. Every event is kept while the job exists. The stream
+            ends after the final state event.'
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '400':
+          description: '`BAD_REQUEST`, `CONTRACT_MISMATCH`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: '`UNAUTHORIZED`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: '`NOT_FOUND`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: '`INTERNAL_ERROR`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /v1/jobs/{job_id}/result:
+    get:
+      tags:
+      - jobs
+      summary: Result
+      description: |-
+        The result of a finished job. `BAD_REQUEST` while it is unfinished, and for a
+        `model_verify` or `model_smoke` job that failed or was cancelled: see its `error`.
+
+        `generate_batch` results come in pages of items, in submission order. A failed or cancelled
+        batch reports the items attempted before it ended.
+      operationId: getJobResult
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Job Id
+      - name: request_id
+        in: query
+        required: true
+        schema:
+          $ref: '#/components/schemas/RequestId'
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+          description: '`generate_batch` only.'
+          default: 0
+          title: Offset
+        description: '`generate_batch` only.'
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 1000
+          minimum: 1
+          description: '`generate_batch` only.'
+          default: 100
+          title: Limit
+        description: '`generate_batch` only.'
+      - name: x-hp-contract
+        in: header
+        required: true
+        schema:
+          type: string
+          description: 'Contract major version: `1`.'
+          title: X-Hp-Contract
+        description: 'Contract major version: `1`.'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobResultResponse'
+        '400':
+          description: '`BAD_REQUEST`, `CONTRACT_MISMATCH`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: '`UNAUTHORIZED`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: '`NOT_FOUND`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: '`INTERNAL_ERROR`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /v1/jobs/{job_id}/cancel:
+    post:
+      tags:
+      - jobs
+      summary: Cancel
+      description: '`queued` or `running` becomes `cancelled`. A finished job keeps its final state.'
+      operationId: cancelJob
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: job_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Job Id
+      - name: x-hp-contract
+        in: header
+        required: true
+        schema:
+          type: string
+          description: 'Contract major version: `1`.'
+          title: X-Hp-Contract
+        description: 'Contract major version: `1`.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CancelJobRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobStatus'
+        '400':
+          description: '`BAD_REQUEST`, `CONTRACT_MISMATCH`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: '`UNAUTHORIZED`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: '`NOT_FOUND`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '500':
+          description: '`INTERNAL_ERROR`'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
 components:
   schemas:
     AttachRequest:
@@ -534,6 +880,81 @@ components:
       - slots
       - ctx_per_slot
       title: AttachedServer
+    BatchItem:
+      properties:
+        item_key:
+          type: string
+          maxLength: 256
+          minLength: 1
+          title: Item Key
+          description: Java's key for the item, echoed in its result.
+        messages:
+          items:
+            $ref: '#/components/schemas/Message'
+          type: array
+          minItems: 1
+          title: Messages
+        constraint:
+          $ref: '#/components/schemas/Constraint'
+        sampling:
+          $ref: '#/components/schemas/Sampling'
+      additionalProperties: false
+      type: object
+      required:
+      - item_key
+      - messages
+      - constraint
+      - sampling
+      title: BatchItem
+    BatchItemResult:
+      properties:
+        item_key:
+          type: string
+          title: Item Key
+        status:
+          type: string
+          enum:
+          - completed
+          - failed
+          title: Status
+        reply:
+          anyOf:
+          - $ref: '#/components/schemas/TurnReply'
+          - type: 'null'
+          description: Set when `status` is `completed`.
+        error:
+          anyOf:
+          - $ref: '#/components/schemas/JobError'
+          - type: 'null'
+          description: Set when `status` is `failed`.
+      type: object
+      required:
+      - item_key
+      - status
+      - reply
+      - error
+      title: BatchItemResult
+    CacheType:
+      type: string
+      enum:
+      - f32
+      - f16
+      - bf16
+      - q8_0
+      - q4_0
+      - q4_1
+      - iq4_nl
+      - q5_0
+      - q5_1
+    CancelJobRequest:
+      properties:
+        request_id:
+          $ref: '#/components/schemas/RequestId'
+      additionalProperties: false
+      type: object
+      required:
+      - request_id
+      title: CancelJobRequest
     Constraint:
       oneOf:
       - $ref: '#/components/schemas/NoConstraint'
@@ -632,6 +1053,76 @@ components:
       - kind
       - gbnf
       title: GbnfConstraint
+    GenerateBatchJob:
+      properties:
+        request_id:
+          $ref: '#/components/schemas/RequestId'
+        type:
+          type: string
+          const: generate_batch
+          title: Type
+        model_id:
+          $ref: '#/components/schemas/ModelId'
+        items:
+          items:
+            $ref: '#/components/schemas/BatchItem'
+          type: array
+          minItems: 1
+          title: Items
+        item_timeout_s:
+          anyOf:
+          - type: number
+            exclusiveMinimum: 0.0
+          - type: 'null'
+          title: Item Timeout S
+          description: The job's own timeout per item. Defaults to the service setting (120 s).
+      additionalProperties: false
+      type: object
+      required:
+      - request_id
+      - type
+      - model_id
+      - items
+      title: GenerateBatchJob
+      description: Single-turn probe items (CT-4). Each item is executed like one `/v1/generate` call.
+    GenerateBatchResult:
+      properties:
+        type:
+          type: string
+          const: generate_batch
+          title: Type
+        total_items:
+          type: integer
+          title: Total Items
+          description: Items submitted.
+        reported_items:
+          type: integer
+          title: Reported Items
+          description: Items attempted. A failed or cancelled job reports fewer than it was given.
+        offset:
+          type: integer
+          title: Offset
+        next_offset:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Next Offset
+          description: Offset of the next page. Null on the last page.
+        items:
+          items:
+            $ref: '#/components/schemas/BatchItemResult'
+          type: array
+          title: Items
+          description: In submission order.
+      type: object
+      required:
+      - type
+      - total_items
+      - reported_items
+      - offset
+      - next_offset
+      - items
+      title: GenerateBatchResult
     GenerateRequest:
       properties:
         request_id:
@@ -666,8 +1157,6 @@ components:
       title: GenerateRequest
     GenerateResponse:
       properties:
-        request_id:
-          $ref: '#/components/schemas/RequestId'
         text:
           type: string
           title: Text
@@ -701,16 +1190,45 @@ components:
           - type: 'null'
           title: Cached Prompt Tokens
           description: Absent when `llama-server` does not report it.
+        request_id:
+          $ref: '#/components/schemas/RequestId'
       type: object
       required:
-      - request_id
       - text
       - finish_reason
       - prompt_tokens
       - completion_tokens
       - timings
       - server_fingerprint
+      - request_id
       title: GenerateResponse
+    GgufInfo:
+      properties:
+        n_layers:
+          type: integer
+          title: N Layers
+        n_kv_heads:
+          type: integer
+          title: N Kv Heads
+        head_dim:
+          type: integer
+          title: Head Dim
+        n_ctx_train:
+          type: integer
+          title: N Ctx Train
+        chat_template:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Chat Template
+      type: object
+      required:
+      - n_layers
+      - n_kv_heads
+      - head_dim
+      - n_ctx_train
+      - chat_template
+      title: GgufInfo
     GpuMemory:
       properties:
         used_mb:
@@ -744,6 +1262,133 @@ components:
       - contract_version
       - timestamp
       title: HealthResponse
+    JobError:
+      properties:
+        code:
+          $ref: '#/components/schemas/ErrorCode'
+        message:
+          type: string
+          title: Message
+      type: object
+      required:
+      - code
+      - message
+      title: JobError
+    JobProgress:
+      properties:
+        done:
+          type: integer
+          title: Done
+          description: 'Batch: items attempted. Other jobs: steps finished.'
+        total:
+          type: integer
+          title: Total
+      type: object
+      required:
+      - done
+      - total
+      title: JobProgress
+    JobResult:
+      oneOf:
+      - $ref: '#/components/schemas/GenerateBatchResult'
+      - $ref: '#/components/schemas/ModelVerifyResult'
+      - $ref: '#/components/schemas/ModelSmokeResult'
+      discriminator:
+        propertyName: type
+        mapping:
+          generate_batch: '#/components/schemas/GenerateBatchResult'
+          model_smoke: '#/components/schemas/ModelSmokeResult'
+          model_verify: '#/components/schemas/ModelVerifyResult'
+    JobResultResponse:
+      properties:
+        request_id:
+          $ref: '#/components/schemas/RequestId'
+        job_id:
+          type: string
+          title: Job Id
+        state:
+          $ref: '#/components/schemas/JobState'
+        result:
+          $ref: '#/components/schemas/JobResult'
+      type: object
+      required:
+      - request_id
+      - job_id
+      - state
+      - result
+      title: JobResultResponse
+    JobState:
+      type: string
+      enum:
+      - queued
+      - running
+      - succeeded
+      - failed
+      - cancelled
+    JobStatus:
+      properties:
+        request_id:
+          $ref: '#/components/schemas/RequestId'
+        job_id:
+          type: string
+          title: Job Id
+        type:
+          $ref: '#/components/schemas/JobType'
+        state:
+          $ref: '#/components/schemas/JobState'
+        progress:
+          $ref: '#/components/schemas/JobProgress'
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+        started_at:
+          anyOf:
+          - $ref: '#/components/schemas/Timestamp'
+          - type: 'null'
+        finished_at:
+          anyOf:
+          - $ref: '#/components/schemas/Timestamp'
+          - type: 'null'
+        error:
+          anyOf:
+          - $ref: '#/components/schemas/JobError'
+          - type: 'null'
+          description: Set only when `state` is `failed`.
+      type: object
+      required:
+      - request_id
+      - job_id
+      - type
+      - state
+      - progress
+      - created_at
+      - started_at
+      - finished_at
+      - error
+      title: JobStatus
+    JobSubmitted:
+      properties:
+        request_id:
+          $ref: '#/components/schemas/RequestId'
+        job_id:
+          type: string
+          title: Job Id
+        state:
+          $ref: '#/components/schemas/JobState'
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+      type: object
+      required:
+      - request_id
+      - job_id
+      - state
+      - created_at
+      title: JobSubmitted
+    JobType:
+      type: string
+      enum:
+      - generate_batch
+      - model_verify
+      - model_smoke
     JsonSchemaConstraint:
       properties:
         kind:
@@ -781,6 +1426,140 @@ components:
     ModelId:
       type: string
       pattern: ^[a-z0-9_-]{1,64}$
+    ModelSmokeJob:
+      properties:
+        request_id:
+          $ref: '#/components/schemas/RequestId'
+        type:
+          type: string
+          const: model_smoke
+          title: Type
+        model_id:
+          $ref: '#/components/schemas/ModelId'
+      additionalProperties: false
+      type: object
+      required:
+      - request_id
+      - type
+      - model_id
+      title: ModelSmokeJob
+      description: Readiness smoke of the attached server with the given model.
+    ModelSmokeResult:
+      properties:
+        type:
+          type: string
+          const: model_smoke
+          title: Type
+        model_id:
+          $ref: '#/components/schemas/ModelId'
+        passed:
+          type: boolean
+          title: Passed
+        checks:
+          items:
+            $ref: '#/components/schemas/SmokeCheck'
+          type: array
+          title: Checks
+      type: object
+      required:
+      - type
+      - model_id
+      - passed
+      - checks
+      title: ModelSmokeResult
+    ModelVerifyJob:
+      properties:
+        request_id:
+          $ref: '#/components/schemas/RequestId'
+        type:
+          type: string
+          const: model_verify
+          title: Type
+        model_id:
+          $ref: '#/components/schemas/ModelId'
+        model_path:
+          type: string
+          minLength: 1
+          title: Model Path
+          description: Absolute path of the GGUF file.
+        model_sha256:
+          $ref: '#/components/schemas/Sha256Hex'
+          description: The `sha256` of the model in `models.yaml`.
+        slots:
+          type: integer
+          minimum: 1.0
+          title: Slots
+        ctx_per_slot:
+          type: integer
+          minimum: 1.0
+          title: Ctx Per Slot
+        cache_type_k:
+          $ref: '#/components/schemas/CacheType'
+        cache_type_v:
+          $ref: '#/components/schemas/CacheType'
+        gpu_layers:
+          anyOf:
+          - type: integer
+          - type: string
+            const: all
+          title: Gpu Layers
+      additionalProperties: false
+      type: object
+      required:
+      - request_id
+      - type
+      - model_id
+      - model_path
+      - model_sha256
+      - slots
+      - ctx_per_slot
+      - cache_type_k
+      - cache_type_v
+      - gpu_layers
+      title: ModelVerifyJob
+      description: Verify a GGUF against the registry and the runtime profile (CT-3 section 3.4).
+    ModelVerifyResult:
+      properties:
+        type:
+          type: string
+          const: model_verify
+          title: Type
+        model_id:
+          $ref: '#/components/schemas/ModelId'
+        model_sha256:
+          $ref: '#/components/schemas/Sha256Hex'
+          description: SHA-256 of the file as read.
+        sha256_matches:
+          type: boolean
+          title: Sha256 Matches
+          description: False means `MODEL_HASH_MISMATCH` (CT-1).
+        metadata:
+          $ref: '#/components/schemas/GgufInfo'
+        supports_system_role:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Supports System Role
+          description: Null when the GGUF has no chat template or it cannot be rendered.
+        vram_estimate:
+          $ref: '#/components/schemas/VramEstimate'
+        readiness:
+          items:
+            $ref: '#/components/schemas/SmokeCheck'
+          type: array
+          title: Readiness
+          description: Readiness smoke of the attached server. Passed when every check passed.
+      type: object
+      required:
+      - type
+      - model_id
+      - model_sha256
+      - sha256_matches
+      - metadata
+      - supports_system_role
+      - vram_estimate
+      - readiness
+      title: ModelVerifyResult
     NoConstraint:
       properties:
         kind:
@@ -914,6 +1693,23 @@ components:
     Sha256Hex:
       type: string
       pattern: ^[0-9a-f]{64}$
+    SmokeCheck:
+      properties:
+        name:
+          type: string
+          title: Name
+        passed:
+          type: boolean
+          title: Passed
+        detail:
+          type: string
+          title: Detail
+      type: object
+      required:
+      - name
+      - passed
+      - detail
+      title: SmokeCheck
     StatusResponse:
       properties:
         request_id:
@@ -987,6 +1783,73 @@ components:
       - predicted_per_second
       title: Timings
       description: As reported by `llama-server`. Null when not reported.
+    TurnReply:
+      properties:
+        text:
+          type: string
+          title: Text
+          description: The raw reply, unchanged. May be partial on `error`.
+        finish_reason:
+          type: string
+          enum:
+          - stop
+          - length
+          - error
+          title: Finish Reason
+        prompt_tokens:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Prompt Tokens
+          description: Null only when `finish_reason` is `error`.
+        completion_tokens:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Completion Tokens
+          description: Null only when `finish_reason` is `error`.
+        timings:
+          $ref: '#/components/schemas/Timings'
+        server_fingerprint:
+          $ref: '#/components/schemas/Sha256Hex'
+        cached_prompt_tokens:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Cached Prompt Tokens
+          description: Absent when `llama-server` does not report it.
+      type: object
+      required:
+      - text
+      - finish_reason
+      - prompt_tokens
+      - completion_tokens
+      - timings
+      - server_fingerprint
+      title: TurnReply
+      description: 'One model turn: the response of ``/v1/generate`` and the reply of a batch item.'
+    VramEstimate:
+      properties:
+        weights_bytes:
+          type: integer
+          title: Weights Bytes
+        kv_cache_bytes:
+          type: integer
+          title: Kv Cache Bytes
+        overhead_bytes:
+          type: integer
+          title: Overhead Bytes
+        total_bytes:
+          type: integer
+          title: Total Bytes
+      type: object
+      required:
+      - weights_bytes
+      - kv_cache_bytes
+      - overhead_bytes
+      - total_bytes
+      title: VramEstimate
+      description: Provisional until the Week-6 benchmark (R3-Z1).
   securitySchemes:
     HTTPBearer:
       type: http
