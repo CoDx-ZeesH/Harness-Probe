@@ -2,9 +2,9 @@
 
 **Last updated:** 2026-12-21
 
-**Covers:** the repository structure, tasks R0-Z1 to R0-Z7 (the Python foundation, the real-server test and P5 scoring), and R2-Z2 (model checks)
+**Covers:** the repository structure, tasks R0-Z1 to R0-Z7 (the Python foundation, the real-server test and P5 scoring), R2-Z2 (model checks) and R2-Z1 (background jobs)
 
-**Where the code is:** R0-Z1 to R0-Z5 are on `main` ([PR #1](https://github.com/CoDx-ZeesH/Harness-Probe/pull/1)). The later tasks are each on their own branch, waiting for review: R0-Z6 on `zeeshan/r0-real-server-smoke`, R0-Z7 on `zeeshan/r0-score`, R2-Z2 on `zeeshan/r2-llmops`.
+**Where the code is:** R0-Z1 to R0-Z5 are on `main` ([PR #1](https://github.com/CoDx-ZeesH/Harness-Probe/pull/1)). The later tasks are each on their own branch, waiting for review: R0-Z6 on `zeeshan/r0-real-server-smoke`, R0-Z7 on `zeeshan/r0-score`, R2-Z2 on `zeeshan/r2-llmops`, R2-Z1 on `zeeshan/r2-jobs`.
 
 This page explains the work in simple language. It is not a contract. If it disagrees with a file in [Contracts](../Contracts/), the contract is right.
 
@@ -33,10 +33,58 @@ Java is the boss. It never talks to the model directly. It asks the Python servi
 | R0-Z6 | Test with a real `llama-server` | Measured; decisions need approval |
 | R0-Z7 | `/v1/score` for probe P5 | Built and tested; keep-or-cut decision open |
 | R2-Z2 | `hp_llmops`: model checks | Built and tested; VRAM numbers provisional until Week 6 |
+| R2-Z1 | Background jobs | `generate_batch`, `model_verify`, `model_smoke` built and tested; `analysis` comes later |
 
-All 190 normal tests pass on a Windows computer without a GPU. Another 18 tests run against a real `llama-server` with a small model, and they pass too. They are skipped unless you ask for them.
+All 209 normal tests pass on a Windows computer without a GPU. Another 20 tests run against a real `llama-server` with a small model, and they pass too. They are skipped unless you ask for them.
 
 The list of things that still need a teammate's agreement is in [NEEDS_APPROVAL.md](NEEDS_APPROVAL.md).
+
+## Progress tracker
+
+**Last updated:** 2026-12-21, after R2-Z1
+
+This compares the work done with every task the [master plan](../Implementation/IMPLEMENTATION_MASTER_PLAN.md) gives Zeeshan. It is updated after each task.
+
+### Own tasks, R0 to R4
+
+| Task | What it is | Effort units | Status | Units done |
+|---|---|---|---|---|
+| R0-Z1 | `uv` project and package skeletons | 1 | ✅ Merged | 1 |
+| R0-Z2 | CT-1 types, canonical JSON, golden vectors | 2 | ✅ Merged | 2 |
+| R0-Z3 | `hp_inference` core | 3 | ✅ Merged | 3 |
+| R0-Z4 | `MockLlamaServer` | 1 | ✅ Merged | 1 |
+| R0-Z5 | OpenAPI v0 and drift check | 1 | ✅ Merged | 1 |
+| R0-Z6 | Week-2 smoke on a real `llama-server` | 2 | 🟡 Built, waiting for review and approval (PR #2) | 2 |
+| R0-Z7 | `/v1/score` and `P5ScoringTest` | 2 | 🟡 Built; keep-or-cut waits for T1–T5 (PR #3) | 2 |
+| R0-Z8 | Candidate `models.yaml` | 0.5 | ⬜ Not started | 0 |
+| R2-Z1 | Jobs API | 3 | 🟠 About 80%: `analysis` and `bfcl_pilot` jobs wait for R2-Z3 and R4-Z3 (PR #5) | 2.4 |
+| R2-Z2 | `hp_llmops` | 2 | 🟡 Built, waiting for review (PR #4) | 2 |
+| H12 (Z-4) | Synthetic CT-4 data and known answers | 2 | ⬜ Not started | 0 |
+| R2-Z3 | Analysis skeleton on synthetic data | 5 | ⬜ Not started | 0 |
+| R3-Z1 | Week-6 benchmark | 3 | ⬜ Not started | 0 |
+| R3-Z2 | Cross-machine consistency method | 1.5 | ⬜ Not started | 0 |
+| R3-Z3 | `power_sim.py` | 2 | ⬜ Not started | 0 |
+| R3-Z4 | `docs/prereg.md` | 2 | ⬜ Not started | 0 |
+| R4-Z1 | Roster lock and lineage | 1 | ⬜ Not started | 0 |
+| R4-Z2 | `OodHospitalEnv` | 2 | ⬜ Not started | 0 |
+| R4-Z3 | Optional BFCL bridge and pilot | 2 | ⬜ Not started | 0 |
+| R4-Z4 | Full analysis, predictors and serving endpoints | 10 | ⬜ Not started | 0 |
+| **Total** | | **47** | | **16.4** |
+
+### Overall
+
+| Method | Result |
+|---|---|
+| Task count (R2-Z1 counted as 0.8) | 8.8 of 20 tasks, about **42%** |
+| Effort-weighted, R0 to R4 | 16.4 of 47 units, about **35%** |
+| Effort-weighted, whole plan: adds about 20 units for shared and later work (R0-A2, R1-A1/A2, R2-A1, R4-A1 to A3, R5 monitoring analyses, R6 final statistics and predictor artifact) | 16.4 of about 67 units, about **25%** |
+
+### How to read it
+
+- The effort units are an estimate, not part of the plan. The plan does not size its tasks.
+- "Built" is not the same as approved. Only PR #1 is merged. PRs #2 to #5 need a review, and the open decisions are in [NEEDS_APPROVAL.md](NEEDS_APPROVAL.md). A task can lose units if a review asks for changes.
+- Shared gates (IC-0, the W3 contract freeze, IC-1 to IC-3) are not counted. They also depend on other team members.
+- The service side is mostly done. The analysis side, the larger half, has not started.
 
 ## 0. Repository structure
 
@@ -113,7 +161,7 @@ It also records every request it receives. This is how the tests prove that the 
 
 ### What it can do
 
-R0-Z3 built the first five requests below; R0-Z7 added `/v1/score`.
+R0-Z3 built the first five requests below; R0-Z7 added `/v1/score`; R2-Z1 added the job requests (section 9).
 
 | Request | In simple words |
 |---|---|
@@ -272,6 +320,36 @@ Python checks that every token has exactly one number. If one is missing, it ret
 
 **Files:** [llmops_record.md](../llmops_record.md), the code in [python/src/hp_llmops/](../../python/src/hp_llmops/), and [test_llmops.py](../../python/tests/test_llmops.py)
 
+## 9. Background jobs (R2-Z1)
+
+**What:** some work takes too long for one request: hundreds of probe questions, or checking a model file of several gigabytes. Java starts such work as a **job** and checks on it later.
+
+**How:**
+
+1. Java sends the job. It gets a job number back at once.
+2. The job waits in line (`queued`), then runs (`running`), then ends: `succeeded`, `failed` or `cancelled`. It only ever moves forward.
+3. While it runs, Java can follow a live stream of events: state changes, progress ("3 of 10 done") and log lines. If the connection drops, Java reconnects and continues where it stopped.
+4. When it ends, Java collects the result, page by page for big batches.
+
+**The three jobs built so far:**
+
+| Job | In simple words |
+|---|---|
+| `generate_batch` | Many probe questions, each answered like one `/v1/generate` call. Never more at once than the server has slots |
+| `model_verify` | Checks a model file with the R2-Z2 tools: fingerprint, label, system-role support, VRAM need and a short readiness test |
+| `model_smoke` | Only the readiness test, on the model already connected |
+
+**Rules:**
+
+- **Failed question:** if one question fails, for example because it is too long, the batch continues and that question is marked failed.
+- **Server gone:** if the server stops answering, the whole job fails. The answers it already got are kept.
+- **One at a time:** only one job runs at a time; the others wait their turn.
+- **Kept in memory:** jobs are not saved to disk, so they are forgotten when the service restarts.
+
+**Not yet built:** the `analysis` job, which needs the statistics code, and the optional `bfcl_pilot`.
+
+**Files:** [jobs_record.md](../jobs_record.md), [jobs.py](../../python/src/hp_inference/jobs.py), [test_ct3_jobs.py](../../python/tests/test_ct3_jobs.py)
+
 ## How to check it yourself
 
 Run these in the `python/` folder:
@@ -301,6 +379,6 @@ After an approved API change, update the description file with `uv run tests/upd
 ## What has not been started
 
 - The list of candidate models (R0-Z8)
-- Background jobs (R2-Z1), `hp_analysis` and `hp_bfcl`
+- The `analysis` and `bfcl_pilot` jobs, `hp_analysis` and `hp_bfcl`
 
 The full task list is in [IMPLEMENTATION_ZEESHAN.md](../Implementation/IMPLEMENTATION_ZEESHAN.md).
