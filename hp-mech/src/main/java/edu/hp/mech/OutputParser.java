@@ -65,11 +65,157 @@ public final class OutputParser {
             if (tool == null || tool.isBlank()) {
                 throw new ParseException("Missing 'tool' for call output");
             }
-            Map<String, Object> args = new LinkedHashMap<>();
+            Map<String, Object> args = extractArgsObject(text);
             return new ParsedOutput(Kind.TOOL_CALL, tool, args, null, repaired);
         }
 
         throw new ParseException("Unsupported output type: " + type);
+    }
+
+    private static Map<String, Object> extractArgsObject(String json) {
+        String obj = extractObjectField(json, "args");
+        if (obj == null) {
+            obj = extractObjectField(json, "arguments");
+        }
+        if (obj == null) {
+            return Map.of();
+        }
+        String inner = obj.trim();
+        if (inner.length() <= 2) {
+            return Map.of();
+        }
+        inner = inner.substring(1, inner.length() - 1).trim();
+        if (inner.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        int i = 0;
+        int n = inner.length();
+        while (i < n) {
+            while (i < n && Character.isWhitespace(inner.charAt(i))) { i++; }
+            if (i >= n) { break; }
+            if (inner.charAt(i) != '"' ) {
+                throw new ParseException("Expected quoted argument key");
+            }
+            int[] keyEnd = new int[1];
+            String key = readQuotedString(inner, i, keyEnd);
+            i = keyEnd[0];
+            while (i < n && Character.isWhitespace(inner.charAt(i))) { i++; }
+            if (i >= n || inner.charAt(i) != ':') {
+                throw new ParseException("Expected ':' after argument key: " + key);
+            }
+            i++;
+            while (i < n && Character.isWhitespace(inner.charAt(i))) { i++; }
+            if (i >= n) {
+                throw new ParseException("Missing value for argument: " + key);
+            }
+            Object value;
+            if (inner.charAt(i) == '"') {
+                int[] valEnd = new int[1];
+                value = readQuotedString(inner, i, valEnd);
+                i = valEnd[0];
+            } else {
+                int start = i;
+                int depth = 0;
+                boolean inStr = false;
+                boolean esc = false;
+                while (i < n) {
+                    char c = inner.charAt(i);
+                    if (inStr) {
+                        if (esc) { esc = false; }
+                        else if (c == '\\') { esc = true; }
+                        else if (c == '"') { inStr = false; }
+                    } else {
+                        if (c == '"') { inStr = true; }
+                        else if (c == '{' || c == '[') { depth++; }
+                        else if (c == '}' || c == ']') { depth--; }
+                        else if (c == ',' && depth == 0) { break; }
+                    }
+                    i++;
+                }
+                String rawVal = inner.substring(start, i).trim();
+                value = parseScalarOrRaw(rawVal);
+            }
+            result.put(key, value);
+            while (i < n && Character.isWhitespace(inner.charAt(i))) { i++; }
+            if (i < n && inner.charAt(i) == ',') { i++; }
+        }
+        return Map.copyOf(result);
+    }
+
+    private static Object parseScalarOrRaw(String rawVal) {
+        if ("true".equals(rawVal)) { return Boolean.TRUE; }
+        if ("false".equals(rawVal)) { return Boolean.FALSE; }
+        if ("null".equals(rawVal)) { return null; }
+        try {
+            if (rawVal.contains(".") || rawVal.contains("e") || rawVal.contains("E")) {
+                return Double.valueOf(rawVal);
+            }
+            return Long.valueOf(rawVal);
+        } catch (NumberFormatException ignored) {
+            return rawVal;
+        }
+    }
+
+    private static String extractObjectField(String json, String field) {
+        String key = "\"" + field + "\"";
+        int keyIdx = json.indexOf(key);
+        if (keyIdx < 0) { return null; }
+        int colonIdx = json.indexOf(':', keyIdx + key.length());
+        if (colonIdx < 0) { return null; }
+        int i = colonIdx + 1;
+        while (i < json.length() && Character.isWhitespace(json.charAt(i))) { i++; }
+        if (i >= json.length() || json.charAt(i) != '{') { return null; }
+        int start = i;
+        int depth = 0;
+        boolean inStr = false;
+        boolean esc = false;
+        for (; i < json.length(); i++) {
+            char c = json.charAt(i);
+            if (inStr) {
+                if (esc) { esc = false; }
+                else if (c == '\\') { esc = true; }
+                else if (c == '"') { inStr = false; }
+            } else {
+                if (c == '"') { inStr = true; }
+                else if (c == '{') { depth++; }
+                else if (c == '}') {
+                    depth--;
+                    if (depth == 0) {
+                        return json.substring(start, i + 1);
+                    }
+                }
+            }
+        }
+        throw new ParseException("Unterminated object for field: " + field);
+    }
+
+    private static String readQuotedString(String s, int openQuoteIdx, int[] outNextIdx) {
+        StringBuilder out = new StringBuilder();
+        boolean escaping = false;
+        int i = openQuoteIdx + 1;
+        for (; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (escaping) {
+                switch (c) {
+                    case '\\' -> out.append('\\');
+                    case '"' -> out.append('"');
+                    case 'n' -> out.append('\n');
+                    case 'r' -> out.append('\r');
+                    case 't' -> out.append('\t');
+                    default -> out.append(c);
+                }
+                escaping = false;
+            } else if (c == '\\') {
+                escaping = true;
+            } else if (c == '"') {
+                outNextIdx[0] = i + 1;
+                return out.toString();
+            } else {
+                out.append(c);
+            }
+        }
+        throw new ParseException("Unterminated string literal");
     }
 
     private static String stripCodeFence(String text) {
@@ -90,13 +236,12 @@ public final class OutputParser {
     private static String extractStringField(String json, String field) {
         String key = "\"" + field + "\"";
         int keyIdx = json.indexOf(key);
-        if (keyIdx < 0) return null;
+        if (keyIdx < 0) { return null; }
         int colonIdx = json.indexOf(':', keyIdx + key.length());
-        if (colonIdx < 0) return null;
-        int firstQuote = json.indexOf('"', colonIdx + 1);
-        if (firstQuote < 0) return null;
-        int secondQuote = json.indexOf('"', firstQuote + 1);
-        if (secondQuote < 0) return null;
-        return json.substring(firstQuote + 1, secondQuote);
+        if (colonIdx < 0) { return null; }
+        int i = colonIdx + 1;
+        while (i < json.length() && Character.isWhitespace(json.charAt(i))) { i++; }
+        if (i >= json.length() || json.charAt(i) != '"') { return null; }
+        return readQuotedString(json, i, new int[1]);
     }
 }
