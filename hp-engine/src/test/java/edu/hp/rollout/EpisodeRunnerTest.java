@@ -35,12 +35,40 @@ class EpisodeRunnerTest {
                 episode,
                 world,
                 specs,
-                "{\"type\":\"call\",\"tool\":\"put\"}"
+                "{\"type\":\"call\",\"tool\":\"put\"}",
+                true
         );
 
         assertFalse(result.completed());
         assertTrue(result.renderedSchemas().startsWith("put("));
         assertEquals("none", result.grammarConstraint().grammarKind());
         assertTrue(result.finalSnapshot().contains(episode.targetKey() + "=" + episode.targetValue()));
+    }
+
+    @Test
+    void strictModeDoesNotSynthesizeMissingArguments() {
+        EpisodeGenerator generator = new EpisodeGenerator();
+        EpisodeGenerator.EpisodeSpec episode = generator.generateKvEpisode(77L, 0);
+        MechanismConfig config = MechanismConfig.fromConfigId(ConfigId.schema_B);
+        KeyValueWorld world = new KeyValueWorld();
+        EpisodeRunner runner = new EpisodeRunner();
+
+        List<SchemaRenderer.ToolSpec> specs = List.of(
+                new SchemaRenderer.ToolSpec("put", "Stores a key/value pair", List.of(
+                        new SchemaRenderer.ParamSpec("key", "string", true, List.of()),
+                        new SchemaRenderer.ParamSpec("value", "string", true, List.of())
+                ))
+        );
+
+        EpisodeRunner.RunResult result = runner.runSingleTurn(
+                config,
+                episode,
+                world,
+                specs,
+                "{\"type\":\"call\",\"tool\":\"put\"}"
+        );
+
+        assertFalse(result.completed());
+        assertFalse(result.finalSnapshot().contains(episode.targetKey() + "=" + episode.targetValue()));
     }
 }

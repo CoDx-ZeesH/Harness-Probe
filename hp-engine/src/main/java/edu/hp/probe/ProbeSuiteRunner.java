@@ -66,14 +66,19 @@ public final class ProbeSuiteRunner {
         for (ProbeCase c : cases) {
             MechanismConfig config = MechanismConfig.fromConfigId(c.configId());
             EpisodeGenerator.EpisodeSpec episode = generator.generateKvEpisode(baseSeed, c.episodeIndex());
-            String probeId = c.oodSpec() == null ? "id" : c.oodSpec().probeId();
-            String key = RolloutCache.cacheKey(c.configId().name(), probeId, episode.episodeId(), c.rawOutput());
+            String probeSignature = probeSignature(c.oodSpec());
+            String normalizedOutput = applyAliasIfCall(c.rawOutput(), c.oodSpec(), config);
+            String key = RolloutCache.cacheKey(
+                    c.configId().name(),
+                    probeSignature,
+                    episode.episodeId(),
+                    normalizedOutput
+            );
 
             if (cache.get(key).isPresent()) {
                 cacheHits++;
             }
 
-            String normalizedOutput = applyAliasIfCall(c.rawOutput(), c.oodSpec(), config);
             SandboxWorld world = worldFactory.get();
 
             try {
@@ -110,6 +115,13 @@ public final class ProbeSuiteRunner {
         );
     }
 
+    private static String probeSignature(OodProbeSpec spec) {
+        if (spec == null) {
+            return "id";
+        }
+        return spec.probeId();
+    }
+
     private String applyAliasIfCall(String rawOutput, OodProbeSpec oodSpec, MechanismConfig config) {
         if (oodSpec == null || rawOutput == null) {
             return rawOutput;
@@ -119,6 +131,11 @@ public final class ProbeSuiteRunner {
             if (parsed.kind() == OutputParser.Kind.TOOL_CALL) {
                 String resolved = oodSpec.resolveTool(parsed.toolName());
                 if (!resolved.equals(parsed.toolName())) {
+                    String quotedOld = "\"tool\"\\s*:\\s*\"" + java.util.regex.Pattern.quote(parsed.toolName()) + "\"";
+                    String replaced = rawOutput.replaceFirst(quotedOld, "\"tool\":\"" + resolved + "\"");
+                    if (!replaced.equals(rawOutput)) {
+                        return replaced;
+                    }
                     return "{\"type\":\"call\",\"tool\":\"" + resolved + "\"}";
                 }
             }
