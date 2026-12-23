@@ -68,17 +68,30 @@ public final class PythonInferenceClient {
     }
 
     private static String extractTextField(String body) {
-        if (body == null || body.isBlank()) { return ""; }
-        int keyIdx = body.indexOf("\"text\"");
-        if (keyIdx < 0) { return body; }
-        int colonIdx = body.indexOf(':', keyIdx + 6);
-        if (colonIdx < 0) { return body; }
-        int firstQuote = body.indexOf('"', colonIdx + 1);
-        if (firstQuote < 0) { return body; }
+        if (body == null || body.isBlank()) {
+            throw new InferenceClientException("Inference response body is empty");
+        }
+        String trimmed = body.trim();
+        if (!trimmed.startsWith("{") || !trimmed.endsWith("}")) {
+            throw new InferenceClientException("Inference response must be a JSON object, got: " + trimmed);
+        }
+        int keyIdx = trimmed.indexOf("\"text\"");
+        if (keyIdx < 0) {
+            throw new InferenceClientException("Inference response missing 'text' field");
+        }
+        int colonIdx = trimmed.indexOf(':', keyIdx + 6);
+        if (colonIdx < 0) {
+            throw new InferenceClientException("Malformed 'text' field in inference response");
+        }
+        int firstQuote = trimmed.indexOf('"', colonIdx + 1);
+        if (firstQuote < 0) {
+            throw new InferenceClientException("Missing quoted string value for 'text' field");
+        }
         StringBuilder out = new StringBuilder();
         boolean escaping = false;
-        for (int i = firstQuote + 1; i < body.length(); i++) {
-            char c = body.charAt(i);
+        boolean closed = false;
+        for (int i = firstQuote + 1; i < trimmed.length(); i++) {
+            char c = trimmed.charAt(i);
             if (escaping) {
                 switch (c) {
                     case '\\' -> out.append('\\');
@@ -92,10 +105,14 @@ public final class PythonInferenceClient {
             } else if (c == '\\') {
                 escaping = true;
             } else if (c == '"') {
+                closed = true;
                 break;
             } else {
                 out.append(c);
             }
+        }
+        if (escaping || !closed) {
+            throw new InferenceClientException("Unterminated string value for 'text' field");
         }
         return out.toString();
     }
