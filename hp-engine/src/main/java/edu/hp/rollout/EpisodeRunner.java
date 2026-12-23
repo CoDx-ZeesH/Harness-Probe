@@ -34,6 +34,17 @@ public final class EpisodeRunner {
             List<SchemaRenderer.ToolSpec> toolSpecs,
             String modelRawOutput
     ) {
+        return runSingleTurn(config, episode, world, toolSpecs, modelRawOutput, false);
+    }
+
+    public RunResult runSingleTurn(
+            MechanismConfig config,
+            EpisodeSpec episode,
+            SandboxWorld world,
+            List<SchemaRenderer.ToolSpec> toolSpecs,
+            String modelRawOutput,
+            boolean allowArgumentFallback
+    ) {
         Objects.requireNonNull(config, "config must not be null");
         Objects.requireNonNull(episode, "episode must not be null");
         Objects.requireNonNull(world, "world must not be null");
@@ -55,7 +66,7 @@ public final class EpisodeRunner {
         OutputParser.ParsedOutput parsed = outputParser.parse(modelRawOutput, config.parserState());
 
         if (parsed.kind() == OutputParser.Kind.TOOL_CALL) {
-            Map<String, Object> args = parsed.arguments().isEmpty()
+            Map<String, Object> args = (parsed.arguments().isEmpty() && allowArgumentFallback)
                     ? Map.of("key", episode.targetKey(), "value", episode.targetValue())
                     : parsed.arguments();
             world.execute(parsed.toolName(), args);
