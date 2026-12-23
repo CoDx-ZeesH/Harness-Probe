@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ProbeSuiteRunnerTest {
@@ -77,5 +78,50 @@ class ProbeSuiteRunnerTest {
         assertEquals(1, report.finalAnswers());
         assertEquals(1, report.cacheHits());
         assertTrue(report.snapshots().get(0).contains("status=ready;"));
+    }
+
+    @Test
+    void isolatesCacheEntriesAcrossDifferentOodSpecs() {
+        RolloutCache cache = new RolloutCache(16);
+        ProbeSuiteRunner suite = new ProbeSuiteRunner(
+                new EpisodeGenerator(),
+                new EpisodeRunner(),
+                cache
+        );
+
+        OodProbeSpec specPut = new OodProbeSpec(
+                "ood-kv-put",
+                "tool_rename",
+                ConfigId.schema_B,
+                List.of("alias_tool"),
+                Map.of("alias_tool", "put")
+        );
+        OodProbeSpec specDelete = new OodProbeSpec(
+                "ood-kv-delete",
+                "tool_rename",
+                ConfigId.schema_B,
+                List.of("alias_tool"),
+                Map.of("alias_tool", "delete")
+        );
+
+        List<SchemaRenderer.ToolSpec> specs = List.of(
+                new SchemaRenderer.ToolSpec("put", "Stores key/value", List.of()),
+                new SchemaRenderer.ToolSpec("delete", "Deletes key", List.of())
+        );
+
+        String raw = "{\"type\":\"call\",\"tool\":\"alias_tool\"}";
+        ProbeSuiteRunner.ProbeCase c1 = new ProbeSuiteRunner.ProbeCase(ConfigId.schema_B, specPut, 0, raw);
+        ProbeSuiteRunner.ProbeCase c2 = new ProbeSuiteRunner.ProbeCase(ConfigId.schema_B, specDelete, 0, raw);
+
+        ProbeSuiteRunner.ProbeReport report = suite.runSuite(
+                123L,
+                KeyValueWorld::new,
+                specs,
+                List.of(c1, c2)
+        );
+
+        assertEquals(2, report.totalCases());
+        assertEquals(0, report.cacheHits());
+        assertEquals(2, report.snapshots().size());
     }
 }
