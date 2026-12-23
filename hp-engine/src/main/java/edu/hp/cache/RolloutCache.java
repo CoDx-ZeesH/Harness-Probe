@@ -1,5 +1,9 @@
 package edu.hp.cache;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -24,10 +28,21 @@ public final class RolloutCache {
     }
 
     public static String cacheKey(String configId, String probeId, String episodeId, String rawOutput) {
-        return Objects.toString(configId, "") + "|"
-                + Objects.toString(probeId, "") + "|"
-                + Objects.toString(episodeId, "") + "|"
-                + Integer.toHexString(Objects.toString(rawOutput, "").hashCode());
+        String payload = Objects.toString(configId, "") + "\0"
+                + Objects.toString(probeId, "") + "\0"
+                + Objects.toString(episodeId, "") + "\0"
+                + Objects.toString(rawOutput, "");
+        return sha256Hex(payload);
+    }
+
+    private static String sha256Hex(String value) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            byte[] hash = digest.digest(value.getBytes(StandardCharsets.UTF_8));
+            return HexFormat.of().formatHex(hash);
+        } catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException("SHA-256 not available", ex);
+        }
     }
 
     public synchronized Optional<String> get(String key) {
