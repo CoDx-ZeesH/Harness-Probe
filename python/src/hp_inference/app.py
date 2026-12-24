@@ -16,7 +16,8 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from hp_inference.contract_types import CONTRACT_VERSION
 from hp_inference.errors import ApiError
-from hp_inference.routers import documented_headers, generate, runtime
+from hp_inference.jobs import JobRunner
+from hp_inference.routers import documented_headers, generate, jobs, runtime
 from hp_inference.runtime import Runtime
 from hp_inference.settings import Settings
 
@@ -26,9 +27,12 @@ API_VERSION = "0.1.0"
 DESCRIPTION = """\
 Java to Python API of Harness-Probe (CT-3). OpenAPI v0, not yet frozen.
 
-- `/v1/score` is absent because the Week-2 P5 decision (R0-Z7) is pending. Its absence from v0 does
-  not mean that P5 is cut.
-- Jobs, prediction and BFCL endpoints are added when they are implemented.
+- `/v1/score` is kept only if `P5ScoringTest` passes (R0-Z7). The decision is pending; if P5 is
+  cut, the path is removed from this file.
+- Jobs: `generate_batch`, `model_verify` and `model_smoke` are implemented. `analysis` and
+  `bfcl_pilot` are added with `hp_analysis` and `hp_bfcl`. One job runs at a time; job records
+  and events are kept in memory while the service runs.
+- Prediction and BFCL endpoints are added when they are implemented.
 - The token is checked before the contract version, and both before the request itself.
 - A missing or malformed `request_id`, or an unknown request field, is `BAD_REQUEST`.
 - An unknown path, or a method a path does not support, is `NOT_FOUND`.
@@ -160,7 +164,9 @@ def create_app(settings: Settings) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.runtime = Runtime(settings)
+        app.state.jobs = JobRunner(app.state.runtime, settings)
         yield
+        await app.state.jobs.aclose()
         await app.state.runtime.aclose()
 
     app = HpApp(
@@ -179,4 +185,5 @@ def create_app(settings: Settings) -> FastAPI:
     app.add_exception_handler(HTTPException, _on_http_exception)
     app.include_router(runtime.router)
     app.include_router(generate.router)
+    app.include_router(jobs.router)
     return app
