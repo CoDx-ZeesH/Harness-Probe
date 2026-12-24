@@ -4,7 +4,7 @@
 
 **Covers:** the repository structure, tasks R0-Z1 to R0-Z8 (the Python foundation, the real-server test, P5 scoring and the candidate models), R2-Z2 (model checks), R2-Z1 (background jobs), H12 (synthetic data) and R2-Z3 (analysis skeleton)
 
-**Where the code is:** R0-Z1 to R0-Z6 reached `main` through PRs #1 and #2. PRs #3 to #5 (R0-Z7, R2-Z2, R2-Z1) were merged into their base branches by mistake, so the `zeeshan/sync-main` PR brings them into `main`. None of the PRs had a second reviewer. The shared team page is [../IMPLEMENTED_SO_FAR.md](../IMPLEMENTED_SO_FAR.md).
+**Where the code is:** R0-Z1 to R0-Z7, R2-Z1 and R2-Z2 are on `main`. PRs #3 to #5 were first merged into their base branches by mistake, and PR #7 brought them into `main`. Three PRs are open, to be merged in this order: [#8](https://github.com/CoDx-ZeesH/Harness-Probe/pull/8) R0-Z8, [#9](https://github.com/CoDx-ZeesH/Harness-Probe/pull/9) H12, [#10](https://github.com/CoDx-ZeesH/Harness-Probe/pull/10) R2-Z3. None of the PRs had a second reviewer. The shared team page is [../IMPLEMENTED_SO_FAR.md](../IMPLEMENTED_SO_FAR.md).
 
 This page explains the work in simple language. It is not a contract. If it disagrees with a file in [Contracts](../Contracts/), the contract is right.
 
@@ -30,15 +30,15 @@ Java is the boss. It never talks to the model directly. It asks the Python servi
 | R0-Z4 | Fake `llama-server` for tests | Done, on `main` |
 | R0-Z3 | The Python service | Done, on `main`; improved in R0-Z6 |
 | R0-Z5 | API description file for Java | Done, on `main` |
-| R0-Z6 | Test with a real `llama-server` | Measured; decisions need approval |
-| R0-Z7 | `/v1/score` for probe P5 | Built and tested; keep-or-cut decision open |
-| R2-Z2 | `hp_llmops`: model checks | Built and tested; VRAM numbers provisional until Week 6 |
-| R2-Z1 | Background jobs | `generate_batch`, `model_verify`, `model_smoke` built and tested; `analysis` comes later |
-| R0-Z8 | Candidate models | 10 models in `configs/models.yaml`; on branch `zeeshan/r0-models` |
-| H12 | Synthetic data | CT-4-exact Parquet, known answers and record checks; on branch `zeeshan/h12-synthetic` |
-| R2-Z3 | Analysis skeleton | τ, Δ, labels, `units.parquet` and the analysis manifest; on branch `zeeshan/r2-analysis-skeleton` |
+| R0-Z6 | Test with a real `llama-server` | On `main`; decisions need approval |
+| R0-Z7 | `/v1/score` for probe P5 | On `main`; keep-or-cut decision open |
+| R2-Z2 | `hp_llmops`: model checks | On `main`; VRAM numbers provisional until Week 6; template fix in PR #8 |
+| R2-Z1 | Background jobs | On `main`: `generate_batch`, `model_verify`, `model_smoke`; the `analysis` job comes next |
+| R0-Z8 | Candidate models | 10 models in `configs/models.yaml`; PR #8 |
+| H12 | Synthetic data | CT-4-exact Parquet, known answers and record checks; PR #9 |
+| R2-Z3 | Analysis skeleton | τ, Δ, labels, `units.parquet` and the analysis manifest; PR #10 |
 
-All 276 normal tests pass on a Windows computer without a GPU. Another 20 tests run against a real `llama-server` with a small model, and they pass too. They are skipped unless you ask for them.
+All 276 normal tests pass on a Windows computer without a GPU (on the PR #10 branch, which includes #8 and #9). Another 20 tests run against a real `llama-server` with a small model, and they pass too. They are skipped unless you ask for them.
 
 The list of things that still need a teammate's agreement is in [NEEDS_APPROVAL.md](NEEDS_APPROVAL.md).
 
@@ -59,11 +59,11 @@ This compares the work done with every task the [master plan](../Implementation/
 | R0-Z5 | OpenAPI v0 and drift check | 1 | ✅ Merged | 1 |
 | R0-Z6 | Week-2 smoke on a real `llama-server` | 2 | ✅ Merged; the version lock still needs approval | 2 |
 | R0-Z7 | `/v1/score` and `P5ScoringTest` | 2 | ✅ Merged; keep-or-cut waits for T1–T5 | 2 |
-| R0-Z8 | Candidate `models.yaml` | 0.5 | 🟡 Built, on `zeeshan/r0-models` | 0.5 |
+| R0-Z8 | Candidate `models.yaml` | 0.5 | 🟡 Built, PR #8 | 0.5 |
 | R2-Z1 | Jobs API | 3 | 🟠 About 80%: `analysis` and `bfcl_pilot` jobs wait for R2-Z3 and R4-Z3 | 2.4 |
 | R2-Z2 | `hp_llmops` | 2 | ✅ Merged | 2 |
-| H12 (Z-4) | Synthetic CT-4 data and known answers | 2 | 🟡 Built, on `zeeshan/h12-synthetic` | 2 |
-| R2-Z3 | Analysis skeleton on synthetic data | 5 | 🟡 Built, on `zeeshan/r2-analysis-skeleton`; features provisional | 5 |
+| H12 (Z-4) | Synthetic CT-4 data and known answers | 2 | 🟡 Built, PR #9 | 2 |
+| R2-Z3 | Analysis skeleton on synthetic data | 5 | 🟡 Built, PR #10; features provisional | 5 |
 | R3-Z1 | Week-6 benchmark | 3 | ⬜ Not started | 0 |
 | R3-Z2 | Cross-machine consistency method | 1.5 | ⬜ Not started | 0 |
 | R3-Z3 | `power_sim.py` | 2 | ⬜ Not started | 0 |
@@ -426,6 +426,15 @@ uv run mypy
 
 After an approved API change, update the description file with `uv run tests/update_openapi.py`.
 
+Regenerate the synthetic data (the result must not change) and run an analysis on it:
+
+```text
+uv run python -m hp_analysis.synthetic ../contracts/fixtures/ct4/synthetic
+uv run python -m hp_analysis <config.json>
+```
+
+A config needs at least `kind` (`calibration` or `main`), `roster`, `dataset_location` and `analysis_root`; a main analysis also needs `tau_analysis_id`. See [analysis_record.md](../analysis_record.md).
+
 ## What is not final yet
 
 | Item | What is needed |
@@ -437,6 +446,10 @@ After an approved API change, update the description file with `uv run tests/upd
 | The 120 s and 60 s time limits | The Week-6 benchmark |
 | GPU memory in `status` | Not measured yet, so it is always empty |
 | Running on Ubuntu | Not tested yet |
+| The candidate model list, and whether to keep the four models that think by default | Team review; the Week-6 benchmark (items 20 to 22) |
+| Probe item scores, how they combine into features, and the P5 feature's name | Namrata's item definitions (CT4-OP-2, CT5-OP-1) |
+| The analysis configuration, how τ is locked, and the bootstrap details | Sachin and Namrata; `prereg.md` by Week 8 (items 26 to 31) |
+| The shared CT-4 fixtures matching Sachin's real exports | Handoff H12 in Week 6 (items 23 to 25) |
 
 ## What has not been started
 
