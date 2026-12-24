@@ -134,6 +134,16 @@ def test_system_role_support() -> None:
     assert supports_system_role(FOLDS_SYSTEM) is True
 
 
+def test_generation_tag_is_rendered_as_plain_text() -> None:
+    # SmolLM3's template marks assistant text with this Hugging Face tag.
+    template = (
+        "{% for m in messages %}<{{ m['role'] }}>"
+        "{% if m['role'] == 'assistant' %}{% generation %}{{ m['content'] }}{% endgeneration %}"
+        "{% else %}{{ m['content'] }}{% endif %}{% endfor %}"
+    )
+    assert supports_system_role(template) is True
+
+
 def test_unusable_templates() -> None:
     for template in ("{{ raise_exception('no') }}", "{% for %}", "no messages here"):
         with pytest.raises(ChatTemplateError):
