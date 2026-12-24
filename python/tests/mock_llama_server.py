@@ -6,6 +6,7 @@ Never used for data collection. Paths, reply shapes and error messages imitate b
 
 import contextlib
 import json
+import re
 import select
 import socket
 import threading
@@ -25,6 +26,8 @@ type Fault = Literal[
     "drop_before_reply",
     "drop_mid_reply",
     "error_mid_reply",
+    "merged_tokens",
+    "no_logprob",
 ]
 
 
@@ -162,9 +165,21 @@ class _Server(ThreadingHTTPServer):
                 connection.shutdown(socket.SHUT_RDWR)
 
 
+def pieces(text: str) -> list[str]:
+    """Deterministic stand-in tokenizer: a word with the whitespace before it, or whitespace."""
+    return re.findall(r"\s*\S+|\s+", text)
+
+
+def token_id(piece: str) -> int:
+    return sum(piece.encode("utf-8")) % 32000 + 1
+
+
 def tokenize(text: str) -> list[int]:
-    """Deterministic stand-in tokenizer: one token per whitespace-separated piece."""
-    return [sum(piece.encode("utf-8")) % 32000 for piece in text.split()]
+    return [token_id(piece) for piece in pieces(text)]
+
+
+def logprob(token: int) -> float:
+    return -(token % 100) / 100
 
 
 class _Handler(BaseHTTPRequestHandler):
@@ -210,7 +225,11 @@ class _Handler(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         mock.record(Received("POST", self.path, body))
         if self.path == "/tokenize":
-            self._json(200, {"tokens": tokenize(body["content"])})
+            if body.get("with_pieces"):
+                found = [{"id": token_id(p), "piece": p} for p in pieces(body["content"])]
+                self._json(200, {"tokens": found})
+            else:
+                self._json(200, {"tokens": tokenize(body["content"])})
         elif self.path == "/completion":
             tokens = tokenize(body["prompt"])
             self._json(
@@ -218,7 +237,7 @@ class _Handler(BaseHTTPRequestHandler):
                 {
                     "content": "",
                     "completion_probabilities": [
-                        {"id": t, "token": str(t), "logprob": -(t % 100) / 100} for t in tokens
+                        {"id": t, "token": str(t), "logprob": logprob(t)} for t in tokens
                     ],
                 },
             )
@@ -226,7 +245,11 @@ class _Handler(BaseHTTPRequestHandler):
             mock.begin()
             aborted = False
             try:
-                self._chat(mock.take_reply())
+                reply = mock.take_reply()
+                if body.get("logprobs"):
+                    self._score(body, reply)
+                else:
+                    self._chat(reply)
             except (ClientGoneError, ConnectionError):
                 aborted = True
                 self.close_connection = True
@@ -283,6 +306,43 @@ class _Handler(BaseHTTPRequestHandler):
         self._event({"choices": [], "usage": usage, "timings": timings})
         self._chunk(b"data: [DONE]\n\n")
         self._chunk(b"")
+        return None
+
+    def _score(self, body: dict[str, Any], reply: Reply) -> None:
+        """Non-streaming reply forced by a grammar of token IDs, with their log-probabilities."""
+        self._wait(reply.delay_s)
+        if reply.fault == "context_overflow":
+            message = "request (6030 tokens) exceeds the available context size (4096 tokens)"
+            return self._error(400, message, "exceed_context_size_error")
+        if reply.fault == "server_error":
+            return self._error(500, "internal error", "server_error")
+        forced = [int(t) for t in re.findall(r"<\[([0-9]+)\]>", body["grammar"])]
+        room = self.server.mock.ctx_per_slot - reply.prompt_tokens
+        produced = forced[: min(body["max_tokens"], room)]
+        entries: list[dict[str, Any]] = [
+            {"id": t, "token": f"t{t}", "logprob": logprob(t), "top_logprobs": []} for t in produced
+        ]
+        if reply.fault == "merged_tokens":
+            del entries[0]
+        if reply.fault == "no_logprob":
+            del entries[-1]["logprob"]
+        self._json(
+            200,
+            {
+                "choices": [
+                    {
+                        "finish_reason": "length",
+                        "index": 0,
+                        "message": {"role": "assistant", "content": ""},
+                        "logprobs": {"content": entries},
+                    }
+                ],
+                "usage": {
+                    "prompt_tokens": reply.prompt_tokens,
+                    "completion_tokens": len(produced),
+                },
+            },
+        )
         return None
 
     def _wait(self, seconds: float) -> None:
