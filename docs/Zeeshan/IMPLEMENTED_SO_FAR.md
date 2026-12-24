@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-24
 
-**Covers:** the repository structure, tasks R0-Z1 to R0-Z8 (the Python foundation, the real-server test, P5 scoring and the candidate models), R2-Z2 (model checks) and R2-Z1 (background jobs)
+**Covers:** the repository structure, tasks R0-Z1 to R0-Z8 (the Python foundation, the real-server test, P5 scoring and the candidate models), R2-Z2 (model checks), R2-Z1 (background jobs) and H12 (synthetic data)
 
 **Where the code is:** R0-Z1 to R0-Z6 reached `main` through PRs #1 and #2. PRs #3 to #5 (R0-Z7, R2-Z2, R2-Z1) were merged into their base branches by mistake, so the `zeeshan/sync-main` PR brings them into `main`. None of the PRs had a second reviewer. The shared team page is [../IMPLEMENTED_SO_FAR.md](../IMPLEMENTED_SO_FAR.md).
 
@@ -35,14 +35,15 @@ Java is the boss. It never talks to the model directly. It asks the Python servi
 | R2-Z2 | `hp_llmops`: model checks | Built and tested; VRAM numbers provisional until Week 6 |
 | R2-Z1 | Background jobs | `generate_batch`, `model_verify`, `model_smoke` built and tested; `analysis` comes later |
 | R0-Z8 | Candidate models | 10 models in `configs/models.yaml`; on branch `zeeshan/r0-models` |
+| H12 | Synthetic data | CT-4-exact Parquet, known answers and record checks; on branch `zeeshan/h12-synthetic` |
 
-All 218 normal tests pass on a Windows computer without a GPU. Another 20 tests run against a real `llama-server` with a small model, and they pass too. They are skipped unless you ask for them.
+All 256 normal tests pass on a Windows computer without a GPU. Another 20 tests run against a real `llama-server` with a small model, and they pass too. They are skipped unless you ask for them.
 
 The list of things that still need a teammate's agreement is in [NEEDS_APPROVAL.md](NEEDS_APPROVAL.md).
 
 ## Progress tracker
 
-**Last updated:** 2026-12-24, after R0-Z8
+**Last updated:** 2026-12-24, after H12
 
 This compares the work done with every task the [master plan](../Implementation/IMPLEMENTATION_MASTER_PLAN.md) gives Zeeshan. It is updated after each task.
 
@@ -60,7 +61,7 @@ This compares the work done with every task the [master plan](../Implementation/
 | R0-Z8 | Candidate `models.yaml` | 0.5 | 🟡 Built, on `zeeshan/r0-models` | 0.5 |
 | R2-Z1 | Jobs API | 3 | 🟠 About 80%: `analysis` and `bfcl_pilot` jobs wait for R2-Z3 and R4-Z3 | 2.4 |
 | R2-Z2 | `hp_llmops` | 2 | ✅ Merged | 2 |
-| H12 (Z-4) | Synthetic CT-4 data and known answers | 2 | ⬜ Not started | 0 |
+| H12 (Z-4) | Synthetic CT-4 data and known answers | 2 | 🟡 Built, on `zeeshan/h12-synthetic` | 2 |
 | R2-Z3 | Analysis skeleton on synthetic data | 5 | ⬜ Not started | 0 |
 | R3-Z1 | Week-6 benchmark | 3 | ⬜ Not started | 0 |
 | R3-Z2 | Cross-machine consistency method | 1.5 | ⬜ Not started | 0 |
@@ -70,22 +71,22 @@ This compares the work done with every task the [master plan](../Implementation/
 | R4-Z2 | `OodHospitalEnv` | 2 | ⬜ Not started | 0 |
 | R4-Z3 | Optional BFCL bridge and pilot | 2 | ⬜ Not started | 0 |
 | R4-Z4 | Full analysis, predictors and serving endpoints | 10 | ⬜ Not started | 0 |
-| **Total** | | **47** | | **16.9** |
+| **Total** | | **47** | | **18.9** |
 
 ### Overall
 
 | Method | Result |
 |---|---|
-| Task count (R2-Z1 counted as 0.8) | 9.8 of 20 tasks, about **49%** |
-| Effort-weighted, R0 to R4 | 16.9 of 47 units, about **36%** |
-| Effort-weighted, whole plan: adds about 20 units for shared and later work (R0-A2, R1-A1/A2, R2-A1, R4-A1 to A3, R5 monitoring analyses, R6 final statistics and predictor artifact) | 16.9 of about 67 units, about **25%** |
+| Task count (R2-Z1 counted as 0.8) | 10.8 of 20 tasks, about **54%** |
+| Effort-weighted, R0 to R4 | 18.9 of 47 units, about **40%** |
+| Effort-weighted, whole plan: adds about 20 units for shared and later work (R0-A2, R1-A1/A2, R2-A1, R4-A1 to A3, R5 monitoring analyses, R6 final statistics and predictor artifact) | 18.9 of about 67 units, about **28%** |
 
 ### How to read it
 
 - The effort units are an estimate, not part of the plan. The plan does not size its tasks.
 - "Built" is not the same as approved. PRs #1 to #5 are merged but had no second reviewer, and the open decisions are in [NEEDS_APPROVAL.md](NEEDS_APPROVAL.md). A task can lose units if a review asks for changes.
 - Shared gates (IC-0, the W3 contract freeze, IC-1 to IC-3) are not counted. They also depend on other team members.
-- The service side is mostly done. The analysis side, the larger half, has not started.
+- The service side is mostly done. The analysis side, the larger half, has started with its test data (H12).
 
 ## 0. Repository structure
 
@@ -373,6 +374,24 @@ Python checks that every token has exactly one number. If one is missing, it ret
 The last three are open questions 16, 20 and 21 in [NEEDS_APPROVAL.md](NEEDS_APPROVAL.md).
 
 **Files:** [models_record.md](../models_record.md), [models.yaml](../../configs/models.yaml), [test_ct1_model_registry.py](../../python/tests/test_ct1_model_registry.py)
+
+## 11. Synthetic experiment data (H12)
+
+**What:** fake experiment results in exactly the format Java will export (CT-4), so the analysis can be built and tested before any real experiment runs.
+
+**How:**
+
+1. **The rules as a file.** [schema.json](../../contracts/fixtures/ct4/schema.json) lists every column of the CT-4 tables, with its type, whether it may be empty, its allowed values and the key. Java can use the same file to test its exports.
+2. **A checker.** [records.py](../../python/src/hp_analysis/records.py) checks a table against those rules and CT-4's record rules, and lists every problem with its contract code. Examples: a missing column, an empty required value, an unknown value, a duplicate key, a probe row in an outside (S4) world, a derived row without its source.
+3. **A generator.** [synthetic.py](../../python/src/hp_analysis/synthetic.py) creates 6 made-up models in 4 worlds. It plants a known effect for each switch and writes the full design: 6,960 episodes and 16,560 probe rows. It also writes the **answers**, such as the noise floor τ, the effect Δ, the labels and the regret, computed by simple counting.
+4. **Fixed example.** The default dataset is committed in [contracts/fixtures/ct4/synthetic](../../contracts/fixtures/ct4/synthetic/). Running the generator again gives exactly the same files.
+5. **Broken examples.** [invalid_cases.json](../../contracts/fixtures/ct4/invalid_cases.json) lists 23 small edits that make the data invalid, each with the error code it must produce.
+
+**Why it matters:** R2-Z3, the analysis skeleton, will be tested against these known answers. Sachin's real exports must pass the same checker (handoff H12, Week 6).
+
+**Not final:** the probe scores and how they combine into features wait for Namrata's item definitions (CT4-OP-2). Open questions 23 to 26 are in [NEEDS_APPROVAL.md](NEEDS_APPROVAL.md).
+
+**Files:** [synthetic_record.md](../synthetic_record.md), [test_ct4_synthetic.py](../../python/tests/test_ct4_synthetic.py)
 
 ## How to check it yourself
 
