@@ -1,10 +1,10 @@
 # What Zeeshan Has Implemented So Far
 
-**Last updated:** 2026-12-21
+**Last updated:** 2026-12-24
 
 **Covers:** the repository structure, tasks R0-Z1 to R0-Z7 (the Python foundation, the real-server test and P5 scoring), R2-Z2 (model checks) and R2-Z1 (background jobs)
 
-**Where the code is:** R0-Z1 to R0-Z5 are on `main` ([PR #1](https://github.com/CoDx-ZeesH/Harness-Probe/pull/1)). The later tasks are each on their own branch, waiting for review: R0-Z6 on `zeeshan/r0-real-server-smoke`, R0-Z7 on `zeeshan/r0-score`, R2-Z2 on `zeeshan/r2-llmops`, R2-Z1 on `zeeshan/r2-jobs`.
+**Where the code is:** R0-Z1 to R0-Z6 reached `main` through PRs #1 and #2. PRs #3 to #5 (R0-Z7, R2-Z2, R2-Z1) were merged into their base branches by mistake, so the `zeeshan/sync-main` PR brings them into `main`. None of the PRs had a second reviewer. The shared team page is [../IMPLEMENTED_SO_FAR.md](../IMPLEMENTED_SO_FAR.md).
 
 This page explains the work in simple language. It is not a contract. If it disagrees with a file in [Contracts](../Contracts/), the contract is right.
 
@@ -41,7 +41,7 @@ The list of things that still need a teammate's agreement is in [NEEDS_APPROVAL.
 
 ## Progress tracker
 
-**Last updated:** 2026-12-21, after R2-Z1
+**Last updated:** 2026-12-24, after syncing `main`
 
 This compares the work done with every task the [master plan](../Implementation/IMPLEMENTATION_MASTER_PLAN.md) gives Zeeshan. It is updated after each task.
 
@@ -82,7 +82,7 @@ This compares the work done with every task the [master plan](../Implementation/
 ### How to read it
 
 - The effort units are an estimate, not part of the plan. The plan does not size its tasks.
-- "Built" is not the same as approved. Only PR #1 is merged. PRs #2 to #5 need a review, and the open decisions are in [NEEDS_APPROVAL.md](NEEDS_APPROVAL.md). A task can lose units if a review asks for changes.
+- "Built" is not the same as approved. PRs #1 to #5 are merged but had no second reviewer, and the open decisions are in [NEEDS_APPROVAL.md](NEEDS_APPROVAL.md). A task can lose units if a review asks for changes.
 - Shared gates (IC-0, the W3 contract freeze, IC-1 to IC-3) are not counted. They also depend on other team members.
 - The service side is mostly done. The analysis side, the larger half, has not started.
 
