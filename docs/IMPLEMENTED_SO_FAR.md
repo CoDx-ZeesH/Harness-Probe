@@ -1,7 +1,7 @@
 # Harness-Probe: What Has Been Implemented So Far
 
 **Last updated:** 2026-12-24
-**State of `main` this page describes:** PR #6 (Sachin), plus Zeeshan's R0-Z7, R2-Z2 and R2-Z1 merged through the `zeeshan/sync-main` PR
+**State this page describes:** `main` after PR #7 (Sachin's PR #6 and all of Zeeshan's R0 and R2 service work), plus Zeeshan's open PRs #8 (R0-Z8), #9 (H12) and #10 (R2-Z3), to be merged in that order
 
 This is the shared progress page for the whole team. It says what is built, how it was checked, and what is still open. It is not a contract: if it disagrees with [Contracts](Contracts/), the contract is right. Each person keeps a detailed page in their own folder, such as [Zeeshan/IMPLEMENTED_SO_FAR.md](Zeeshan/IMPLEMENTED_SO_FAR.md).
 
@@ -9,9 +9,9 @@ This is the shared progress page for the whole team. It says what is built, how 
 
 ## Overview
 
-| Person | Area | Plan tasks with code on `main` | Detailed page |
+| Person | Area | Plan tasks with code | Detailed page |
 |---|---|---|---|
-| Zeeshan | Python: `hp_inference`, `hp_llmops`, `hp_analysis` (started); model registry | R0-Z1 to R0-Z8, R2-Z1 (part), R2-Z2, R2-Z3, H12 | [Zeeshan/](Zeeshan/) |
+| Zeeshan | Python: `hp_inference`, `hp_llmops`, `hp_analysis` (started); model registry | On `main`: R0-Z1 to R0-Z7, R2-Z1 (part), R2-Z2. In open PRs: R0-Z8, H12, R2-Z3 | [Zeeshan/](Zeeshan/) |
 | Sachin | Java: Maven, `hp-contracts`, `hp-engine`; early versions of `hp-mech` and `hp-worlds` | R0-S1 (part), R0-S3; first drafts of R0-S5 and of Nikhil's R2-N1, R2-N2, R2-N5 | Not yet in the repo |
 | Nikhil | Harness (`hp-mech`), worlds framework | None yet | — |
 | Namrata | Worlds content, probes, QA, Panel | None yet | — |
@@ -23,7 +23,7 @@ This is the shared progress page for the whole team. It says what is built, how 
 | Java: `mvn -B -ntp verify` with JDK 21 and Maven 3.9.11 | **Pass**: 34 tests, 0 failures, ArchUnit green |
 | Java ↔ Python hash parity (CT1-T10): the Java `GoldenVectorsTest` reads the shared `contracts/fixtures/ct1/golden_vectors.json` | **Pass** |
 | CT-1 enums and ID patterns, Java compared with Python | **Same values** |
-| Python: `pytest`, `ruff`, `ruff format --check`, `mypy` | **Pass**: 209 passed, 20 skipped (skipped tests need a real `llama-server`) |
+| Python: `pytest`, `ruff`, `ruff format --check`, `mypy` | **Pass** on `main`: 209 passed, 20 skipped (skipped tests need a real `llama-server`). On the PR #10 branch: 276 passed |
 | Java client talking to the Python service | **Does not work yet**, see [Open issues](#open-issues) |
 
 There is no CI yet (`.github/workflows` does not exist). Every result above comes from running the checks by hand.
