@@ -2,7 +2,7 @@
 
 **Last updated:** 2026-12-24
 
-**Covers:** the repository structure, tasks R0-Z1 to R0-Z7 (the Python foundation, the real-server test and P5 scoring), R2-Z2 (model checks) and R2-Z1 (background jobs)
+**Covers:** the repository structure, tasks R0-Z1 to R0-Z8 (the Python foundation, the real-server test, P5 scoring and the candidate models), R2-Z2 (model checks) and R2-Z1 (background jobs)
 
 **Where the code is:** R0-Z1 to R0-Z6 reached `main` through PRs #1 and #2. PRs #3 to #5 (R0-Z7, R2-Z2, R2-Z1) were merged into their base branches by mistake, so the `zeeshan/sync-main` PR brings them into `main`. None of the PRs had a second reviewer. The shared team page is [../IMPLEMENTED_SO_FAR.md](../IMPLEMENTED_SO_FAR.md).
 
@@ -34,14 +34,15 @@ Java is the boss. It never talks to the model directly. It asks the Python servi
 | R0-Z7 | `/v1/score` for probe P5 | Built and tested; keep-or-cut decision open |
 | R2-Z2 | `hp_llmops`: model checks | Built and tested; VRAM numbers provisional until Week 6 |
 | R2-Z1 | Background jobs | `generate_batch`, `model_verify`, `model_smoke` built and tested; `analysis` comes later |
+| R0-Z8 | Candidate models | 10 models in `configs/models.yaml`; on branch `zeeshan/r0-models` |
 
-All 209 normal tests pass on a Windows computer without a GPU. Another 20 tests run against a real `llama-server` with a small model, and they pass too. They are skipped unless you ask for them.
+All 218 normal tests pass on a Windows computer without a GPU. Another 20 tests run against a real `llama-server` with a small model, and they pass too. They are skipped unless you ask for them.
 
 The list of things that still need a teammate's agreement is in [NEEDS_APPROVAL.md](NEEDS_APPROVAL.md).
 
 ## Progress tracker
 
-**Last updated:** 2026-12-24, after syncing `main`
+**Last updated:** 2026-12-24, after R0-Z8
 
 This compares the work done with every task the [master plan](../Implementation/IMPLEMENTATION_MASTER_PLAN.md) gives Zeeshan. It is updated after each task.
 
@@ -54,11 +55,11 @@ This compares the work done with every task the [master plan](../Implementation/
 | R0-Z3 | `hp_inference` core | 3 | ✅ Merged | 3 |
 | R0-Z4 | `MockLlamaServer` | 1 | ✅ Merged | 1 |
 | R0-Z5 | OpenAPI v0 and drift check | 1 | ✅ Merged | 1 |
-| R0-Z6 | Week-2 smoke on a real `llama-server` | 2 | 🟡 Built, waiting for review and approval (PR #2) | 2 |
-| R0-Z7 | `/v1/score` and `P5ScoringTest` | 2 | 🟡 Built; keep-or-cut waits for T1–T5 (PR #3) | 2 |
-| R0-Z8 | Candidate `models.yaml` | 0.5 | ⬜ Not started | 0 |
-| R2-Z1 | Jobs API | 3 | 🟠 About 80%: `analysis` and `bfcl_pilot` jobs wait for R2-Z3 and R4-Z3 (PR #5) | 2.4 |
-| R2-Z2 | `hp_llmops` | 2 | 🟡 Built, waiting for review (PR #4) | 2 |
+| R0-Z6 | Week-2 smoke on a real `llama-server` | 2 | ✅ Merged; the version lock still needs approval | 2 |
+| R0-Z7 | `/v1/score` and `P5ScoringTest` | 2 | ✅ Merged; keep-or-cut waits for T1–T5 | 2 |
+| R0-Z8 | Candidate `models.yaml` | 0.5 | 🟡 Built, on `zeeshan/r0-models` | 0.5 |
+| R2-Z1 | Jobs API | 3 | 🟠 About 80%: `analysis` and `bfcl_pilot` jobs wait for R2-Z3 and R4-Z3 | 2.4 |
+| R2-Z2 | `hp_llmops` | 2 | ✅ Merged | 2 |
 | H12 (Z-4) | Synthetic CT-4 data and known answers | 2 | ⬜ Not started | 0 |
 | R2-Z3 | Analysis skeleton on synthetic data | 5 | ⬜ Not started | 0 |
 | R3-Z1 | Week-6 benchmark | 3 | ⬜ Not started | 0 |
@@ -69,15 +70,15 @@ This compares the work done with every task the [master plan](../Implementation/
 | R4-Z2 | `OodHospitalEnv` | 2 | ⬜ Not started | 0 |
 | R4-Z3 | Optional BFCL bridge and pilot | 2 | ⬜ Not started | 0 |
 | R4-Z4 | Full analysis, predictors and serving endpoints | 10 | ⬜ Not started | 0 |
-| **Total** | | **47** | | **16.4** |
+| **Total** | | **47** | | **16.9** |
 
 ### Overall
 
 | Method | Result |
 |---|---|
-| Task count (R2-Z1 counted as 0.8) | 8.8 of 20 tasks, about **42%** |
-| Effort-weighted, R0 to R4 | 16.4 of 47 units, about **35%** |
-| Effort-weighted, whole plan: adds about 20 units for shared and later work (R0-A2, R1-A1/A2, R2-A1, R4-A1 to A3, R5 monitoring analyses, R6 final statistics and predictor artifact) | 16.4 of about 67 units, about **25%** |
+| Task count (R2-Z1 counted as 0.8) | 9.8 of 20 tasks, about **49%** |
+| Effort-weighted, R0 to R4 | 16.9 of 47 units, about **36%** |
+| Effort-weighted, whole plan: adds about 20 units for shared and later work (R0-A2, R1-A1/A2, R2-A1, R4-A1 to A3, R5 monitoring analyses, R6 final statistics and predictor artifact) | 16.9 of about 67 units, about **25%** |
 
 ### How to read it
 
@@ -350,6 +351,29 @@ Python checks that every token has exactly one number. If one is missing, it ret
 
 **Files:** [jobs_record.md](../jobs_record.md), [jobs.py](../../python/src/hp_inference/jobs.py), [test_ct3_jobs.py](../../python/tests/test_ct3_jobs.py)
 
+## 10. Candidate models (R0-Z8)
+
+**What:** the list of models the project might test, in [configs/models.yaml](../../configs/models.yaml). Each entry has exactly the six fields CT-1 §11.1 allows: name, role, file name, SHA-256 fingerprint, family (lineage) and size in billions of parameters. All ten have the role `candidate`. The Week-6 benchmark narrows them, and in Week 9 the final 6 main and 2 reserve models are locked.
+
+**The ten models:** Qwen3 0.6 B, 1.7 B, 4 B and 4 B-Instruct-2507; Llama 3.2 1 B and 3 B; Gemma 3 1 B and 4 B; SmolLM3 3 B; Phi-4-mini 3.8 B. They cover all five families and are all the same compression level (Q4_K_M).
+
+**How:**
+
+1. For each model, the file and its official SHA-256 were looked up on Hugging Face. Nothing was downloaded in full.
+2. Only the start of each file (the header) was downloaded and read with the R2-Z2 tools: architecture, layers, context length, system-role support and a GPU memory estimate. All ten fit the 6 GB laptop by that estimate.
+3. A new test checks the file against CT-1 §11.1: the right fields, valid names and fingerprints, known families, positive sizes, no duplicates, and the Week-9 roster rule (6 + 2, at least 4 families). Only the test reads the file. Python's service never does (CT-1 D-4).
+
+**What the checks found:**
+
+- **A bug, now fixed:** SmolLM3's template uses a Hugging Face tag (`{% generation %}`) that the system-role check could not read.
+- **Gemma 3** joins the system text to the first user message by itself.
+- **Four models "think" before answering** by default, and the contract has no way to turn that off yet.
+- **SmolLM3 puts today's date into every prompt.**
+
+The last three are open questions 16, 20 and 21 in [NEEDS_APPROVAL.md](NEEDS_APPROVAL.md).
+
+**Files:** [models_record.md](../models_record.md), [models.yaml](../../configs/models.yaml), [test_ct1_model_registry.py](../../python/tests/test_ct1_model_registry.py)
+
 ## How to check it yourself
 
 Run these in the `python/` folder:
@@ -378,7 +402,6 @@ After an approved API change, update the description file with `uv run tests/upd
 
 ## What has not been started
 
-- The list of candidate models (R0-Z8)
 - The `analysis` and `bfcl_pilot` jobs, `hp_analysis` and `hp_bfcl`
 
 The full task list is in [IMPLEMENTATION_ZEESHAN.md](../Implementation/IMPLEMENTATION_ZEESHAN.md).
