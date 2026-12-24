@@ -9,7 +9,9 @@ during the render, which counts as not supported.
 from datetime import UTC, datetime
 from typing import Any, NoReturn
 
-from jinja2 import TemplateError
+from jinja2 import TemplateError, nodes
+from jinja2.ext import Extension
+from jinja2.parser import Parser
 from jinja2.sandbox import ImmutableSandboxedEnvironment
 
 _SYSTEM = "HP_SYSTEM_MARKER_7c1f"
@@ -20,13 +22,27 @@ class ChatTemplateError(ValueError):
     """The template cannot be rendered even without a system message."""
 
 
+class _GenerationTag(Extension):
+    """``{% generation %}...{% endgeneration %}`` from Hugging Face templates (SmolLM3 uses it).
+
+    ``transformers`` uses the tag to mark assistant text for training masks. Rendering output is
+    unchanged, so the body is rendered as it is.
+    """
+
+    tags = {"generation"}  # noqa: RUF012 - jinja2 declares this attribute as a set
+
+    def parse(self, parser: Parser) -> list[nodes.Node]:
+        next(parser.stream)
+        return parser.parse_statements(("name:endgeneration",), drop_needle=True)
+
+
 def _raise_exception(message: str) -> NoReturn:
     raise TemplateError(message)
 
 
 def _render(template: str, messages: list[dict[str, str]]) -> str:
     environment = ImmutableSandboxedEnvironment(
-        trim_blocks=True, lstrip_blocks=True, extensions=["jinja2.ext.loopcontrols"]
+        trim_blocks=True, lstrip_blocks=True, extensions=["jinja2.ext.loopcontrols", _GenerationTag]
     )
     environment.globals["raise_exception"] = _raise_exception
     environment.globals["strftime_now"] = lambda fmt: datetime.now(UTC).strftime(fmt)
