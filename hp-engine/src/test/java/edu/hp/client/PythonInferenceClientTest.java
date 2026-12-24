@@ -41,6 +41,13 @@ class PythonInferenceClientTest {
                 os.write(bytes);
             }
         });
+        server.createContext("/v1/generate", exchange -> {
+            try (OutputStream os = exchange.getResponseBody()) {
+                exchange.getResponseHeaders().add("Content-Type", "application/json; charset=utf-8");
+                exchange.sendResponseHeaders(statusCode, bytes.length);
+                os.write(bytes);
+            }
+        });
         server.start();
         return server;
     }

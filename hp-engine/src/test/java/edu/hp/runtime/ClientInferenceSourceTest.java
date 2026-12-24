@@ -27,6 +27,15 @@ class ClientInferenceSourceTest {
                 os.write(body);
             }
         });
+        server.createContext("/v1/generate", exchange -> {
+            byte[] body = "{\"text\":\"{\\\"type\\\":\\\"final\\\",\\\"content\\\":\\\"ok\\\"}\"}"
+                    .getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, body.length);
+            try (OutputStream os = exchange.getResponseBody()) {
+                os.write(body);
+            }
+        });
         server.start();
 
         try {
