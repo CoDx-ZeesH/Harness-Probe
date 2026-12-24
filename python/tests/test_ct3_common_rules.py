@@ -138,7 +138,7 @@ def test_ct3_t02_unknown_fields_are_rejected_without_echoing_values(service: Ser
 def test_ct3_t02_unknown_paths_and_methods(service: Service) -> None:
     for method, path in [
         ("GET", "/v1/unknown"),
-        ("POST", "/v1/score"),
+        ("GET", "/v1/score"),
         ("GET", "/openapi.json"),
         ("GET", "/docs"),
         ("GET", "/v1/generate"),

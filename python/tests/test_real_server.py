@@ -1,4 +1,5 @@
-"""CT3-T06 to T09 and CT3-T13 against a real ``llama-server`` and a small model.
+"""CT3-T06 to T09, T12 (service side), T13 and hp_llmops, against a real ``llama-server``
+and a small model.
 
 Skipped unless both variables are set:
 
@@ -8,6 +9,7 @@ Skipped unless both variables are set:
 ``HP_REAL_CPU=1`` uses the ``cpu_smoke`` settings instead of ``laptop_6gb``.
 """
 
+import asyncio
 import hashlib
 import json
 import os
@@ -28,7 +30,12 @@ from conftest import TOKEN, serve
 from test_ct3_common_rules import assert_error
 
 from hp_inference.app import create_app
+from hp_inference.llama_client import LlamaClient
 from hp_inference.settings import Settings
+from hp_llmops.gguf import read_metadata
+from hp_llmops.sha import file_sha256
+from hp_llmops.smoke import SmokeResult, run_smoke
+from hp_llmops.system_role import supports_system_role
 
 BINARY = os.environ.get("HP_REAL_LLAMA_SERVER")
 MODEL = os.environ.get("HP_REAL_MODEL")
@@ -106,9 +113,20 @@ def launch(log: Path, *extra: str) -> Iterator[RealServer]:
                 "llama_cpp_version": first_line,
                 **PROFILE,
             }
+            deadline = time.monotonic() + 60
+            while not _ready(http):
+                assert process.poll() is None and time.monotonic() < deadline, "not ready"
+                time.sleep(0.1)
             yield RealServer(f"http://127.0.0.1:{port}", facts, http)
         finally:
             process.terminate()
+
+
+def _ready(http: httpx.Client) -> bool:
+    try:
+        return http.get("/health").status_code == 200
+    except httpx.TransportError:
+        return False
 
 
 @dataclass
@@ -146,8 +164,15 @@ class Client:
 
 
 @contextmanager
-def service_for(server: RealServer, data_dir: Path) -> Iterator[Client]:
-    settings = Settings(api_token=TOKEN, data_dir=data_dir, llama_url=server.url)
+def service_for(
+    server: RealServer, data_dir: Path, generate_timeout_s: float = 120
+) -> Iterator[Client]:
+    settings = Settings(
+        api_token=TOKEN,
+        data_dir=data_dir,
+        llama_url=server.url,
+        generate_timeout_s=generate_timeout_s,
+    )
     with serve(create_app(settings), client_timeout_s=130) as http:
         yield Client(http, server)
 
@@ -312,3 +337,166 @@ def test_thinking_text_stays_in_the_reply(tmp_path: Path) -> None:
         assert reply["choices"][0]["message"]["content"] == "answer"
         text = running.generate(constraint={"kind": "gbnf", "gbnf": grammar}).json()["text"]
         assert text == "<think>\nplan\n</think>\n\nanswer"
+
+
+# /v1/score (CT3-T12, service side: P5 checks T1, T3 one call at a time, T5)
+
+GOLD = '{"name": "list_files", "arguments": {"path": "/home"}}'
+ASK = [
+    {"role": "system", "content": "Reply with a JSON tool call."},
+    {"role": "user", "content": "List the files in /home."},
+]
+
+
+def score(client: Client, target: str = GOLD, **changes: object) -> httpx.Response:
+    body = {
+        "request_id": str(uuid.uuid4()),
+        "model_id": "model_a",
+        "messages": ASK,
+        "target_text": target,
+        **changes,
+    }
+    return client.http.post("/v1/score", json=body)
+
+
+def test_ct3_t12_one_value_per_token(attached: Client) -> None:
+    response = score(attached)
+    assert response.status_code == 200, response.text
+    result = response.json()
+    tokens = attached.server.http.post(
+        "/tokenize", json={"content": GOLD, "with_pieces": True, "parse_special": False}
+    ).json()["tokens"]
+    assert [t["token_id"] for t in result["tokens"]] == [t["id"] for t in tokens]
+    assert [t["token"] for t in result["tokens"]] == [t["piece"] for t in tokens]
+    assert all(t["logprob"] <= 0 for t in result["tokens"])
+    assert result["logprob_kind"] == "unconstrained"
+
+
+def test_ct3_t12_values_are_unconstrained(attached: Client) -> None:
+    """The first value equals the model's own probability of that token, without any grammar."""
+    first = score(attached).json()["tokens"][0]
+    template = attached.server.http.post("/apply-template", json={"messages": ASK}).json()
+    free = attached.server.http.post(
+        "/completion",
+        json={"prompt": template["prompt"], "n_predict": 1, "n_probs": 200, "temperature": 0},
+    ).json()
+    candidates = free["completion_probabilities"][0]["top_logprobs"]
+    # Not what the model would choose: forcing really happened.
+    assert candidates[0]["id"] != first["token_id"]
+    (match,) = [c for c in candidates if c["id"] == first["token_id"]]
+    assert match["logprob"] == pytest.approx(first["logprob"], abs=1e-6)
+
+
+def test_ct3_t12_repeats_one_at_a_time_are_identical(attached: Client) -> None:
+    runs = [score(attached, sampling={"seed": seed}).json()["tokens"] for seed in (1, 2, 3)]
+    assert runs[0] == runs[1] == runs[2]
+
+
+def test_score_character_split_across_tokens_is_internal_error(attached: Client) -> None:
+    # Both characters are tokenised as two or more byte pieces by Qwen2.5.
+    expect_error(score(attached, target="\U0001f9ec \U00020000"), "INTERNAL_ERROR")
+
+
+def test_score_context_overflow(attached: Client) -> None:
+    expect_error(score(attached, target="word " * PROFILE["ctx_per_slot"]), "CONTEXT_OVERFLOW")
+    assert attached.server.busy() == 0
+
+
+def test_score_timeout_frees_the_slot(client: Client, tmp_path: Path) -> None:
+    with service_for(client.server, tmp_path, generate_timeout_s=0.5) as short:
+        assert short.attach().status_code == 200
+        expect_error(score(short, target="word " * 3000), "TIMEOUT")
+        assert wait_until(lambda: client.server.busy() == 0) < 2
+
+
+# hp_llmops against the real model and server
+
+
+def test_llmops_reads_what_the_server_reports(client: Client) -> None:
+    assert MODEL
+    metadata = read_metadata(MODEL)
+    models = client.server.http.get("/v1/models").json()
+    assert "data" in models, models
+    model = models["data"][0]["meta"]
+    assert metadata.n_ctx_train == model["n_ctx_train"]
+    props = client.server.http.get("/props").json()
+    assert metadata.chat_template is not None
+    # The server drops the template's final newline; the reader keeps the file's exact text.
+    assert metadata.chat_template.rstrip("\n") == props["chat_template"]
+    assert (
+        supports_system_role(metadata.chat_template)
+        is (props["chat_template_caps"]["supports_system_role"])
+    )
+    assert file_sha256(MODEL) == client.server.facts["model_sha256"]
+
+
+def test_llmops_readiness_smoke(client: Client) -> None:
+    async def run() -> SmokeResult:
+        llama = LlamaClient(client.server.url)
+        try:
+            return await run_smoke(
+                llama, "model_a", PROFILE["slots"], PROFILE["ctx_per_slot"], timeout_s=60
+            )
+        finally:
+            await llama.aclose()
+
+    result = asyncio.run(run())
+    assert result.passed, result.checks
+
+
+# Jobs (CT3-T10, service side) against the real server
+
+
+def run_job(client: Client, body: dict[str, Any], watch: Callable[[], None] | None = None) -> Any:
+    response = client.http.post("/v1/jobs", json={"request_id": str(uuid.uuid4()), **body})
+    assert response.status_code == 200, response.text
+    job_id = response.json()["job_id"]
+    deadline = time.monotonic() + 120
+    while True:
+        status = client.http.get(f"/v1/jobs/{job_id}", params={"request_id": str(uuid.uuid4())})
+        if status.json()["state"] in ("succeeded", "failed", "cancelled"):
+            break
+        if watch is not None:
+            watch()
+        assert time.monotonic() < deadline
+        time.sleep(0.02)
+    result = client.http.get(f"/v1/jobs/{job_id}/result", params={"request_id": str(uuid.uuid4())})
+    return status.json(), result.json()
+
+
+def test_jobs_batch_stays_within_the_slots(attached: Client) -> None:
+    item = {
+        "messages": STORY,
+        "constraint": {"kind": "none"},
+        "sampling": {"temperature": 0.0, "top_p": 1.0, "top_k": 0, "seed": 1, "max_tokens": 64},
+    }
+    items = [{"item_key": f"k{i}", **item} for i in range(6)]
+    busiest: list[int] = []
+    status, result = run_job(
+        attached,
+        {"type": "generate_batch", "model_id": "model_a", "items": items},
+        watch=lambda: busiest.append(attached.server.busy()),
+    )
+    assert status["state"] == "succeeded", status
+    assert max(busiest) <= PROFILE["slots"]
+    replies = [i["reply"] for i in result["result"]["items"]]
+    assert [i["item_key"] for i in result["result"]["items"]] == [f"k{i}" for i in range(6)]
+    assert all(r["completion_tokens"] > 0 for r in replies)
+
+
+def test_jobs_model_verify_on_the_real_file(attached: Client) -> None:
+    facts = attached.server.facts
+    body = {
+        "type": "model_verify",
+        "model_id": "model_a",
+        "model_sha256": facts["model_sha256"],
+        **{k: facts[k] for k in ("model_path", "slots", "ctx_per_slot", "gpu_layers")},
+        **{k: facts[k] for k in ("cache_type_k", "cache_type_v")},
+    }
+    status, result = run_job(attached, body)
+    assert status["state"] == "succeeded", status
+    report = result["result"]
+    assert report["sha256_matches"] is True
+    assert report["supports_system_role"] is True
+    assert report["metadata"]["n_layers"] == 24
+    assert all(check["passed"] for check in report["readiness"]), report["readiness"]
