@@ -89,7 +89,7 @@ The PR #6 description mentions `docs/Sachin/PROGRESS_REPORT_FEATURE_SACHIN_PROJE
 | Response: `text`, `finish_reason`, token counts, `timings`, `server_fingerprint` | Reads only `text`, with a hand-written parser |
 | Retry policy (CT3-T05) | No retry |
 
-The PR's loopback smoke test passed because it used a stand-in server built for this client, not the real Python service. The Java side can follow [`python/inference.yaml`](../python/inference.yaml), which is the CT-3 API description.
+The PR's loopback smoke test passed because it used a stand-in server built for this client, not the real Python service. The Java side can follow [`contracts/openapi/inference.yaml`](../contracts/openapi/inference.yaml), which is the CT-3 API description.
 
 ### 2. Stacked PRs did not reach `main`
 
