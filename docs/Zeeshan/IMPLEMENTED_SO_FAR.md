@@ -2,9 +2,9 @@
 
 **Last updated:** 2026-12-24
 
-**Covers:** the repository structure, tasks R0-Z1 to R0-Z8 (the Python foundation, the real-server test, P5 scoring and the candidate models), R2-Z2 (model checks), R2-Z1 (background jobs) and H12 (synthetic data)
+**Covers:** the repository structure, tasks R0-Z1 to R0-Z8 (the Python foundation, the real-server test, P5 scoring and the candidate models), R2-Z2 (model checks), R2-Z1 (background jobs), H12 (synthetic data) and R2-Z3 (analysis skeleton)
 
-**Where the code is:** R0-Z1 to R0-Z6 reached `main` through PRs #1 and #2. PRs #3 to #5 (R0-Z7, R2-Z2, R2-Z1) were merged into their base branches by mistake, so the `zeeshan/sync-main` PR brings them into `main`. None of the PRs had a second reviewer. The shared team page is [../IMPLEMENTED_SO_FAR.md](../IMPLEMENTED_SO_FAR.md).
+**Where the code is:** R0-Z1 to R0-Z7, R2-Z1 and R2-Z2 are on `main`. PRs #3 to #5 were first merged into their base branches by mistake, and PR #7 brought them into `main`. Three PRs are open, to be merged in this order: [#8](https://github.com/CoDx-ZeesH/Harness-Probe/pull/8) R0-Z8, [#9](https://github.com/CoDx-ZeesH/Harness-Probe/pull/9) H12, [#10](https://github.com/CoDx-ZeesH/Harness-Probe/pull/10) R2-Z3. None of the PRs had a second reviewer. The shared team page is [../IMPLEMENTED_SO_FAR.md](../IMPLEMENTED_SO_FAR.md).
 
 This page explains the work in simple language. It is not a contract. If it disagrees with a file in [Contracts](../Contracts/), the contract is right.
 
@@ -30,20 +30,21 @@ Java is the boss. It never talks to the model directly. It asks the Python servi
 | R0-Z4 | Fake `llama-server` for tests | Done, on `main` |
 | R0-Z3 | The Python service | Done, on `main`; improved in R0-Z6 |
 | R0-Z5 | API description file for Java | Done, on `main` |
-| R0-Z6 | Test with a real `llama-server` | Measured; decisions need approval |
-| R0-Z7 | `/v1/score` for probe P5 | Built and tested; keep-or-cut decision open |
-| R2-Z2 | `hp_llmops`: model checks | Built and tested; VRAM numbers provisional until Week 6 |
-| R2-Z1 | Background jobs | `generate_batch`, `model_verify`, `model_smoke` built and tested; `analysis` comes later |
-| R0-Z8 | Candidate models | 10 models in `configs/models.yaml`; on branch `zeeshan/r0-models` |
-| H12 | Synthetic data | CT-4-exact Parquet, known answers and record checks; on branch `zeeshan/h12-synthetic` |
+| R0-Z6 | Test with a real `llama-server` | On `main`; decisions need approval |
+| R0-Z7 | `/v1/score` for probe P5 | On `main`; keep-or-cut decision open |
+| R2-Z2 | `hp_llmops`: model checks | On `main`; VRAM numbers provisional until Week 6; template fix in PR #8 |
+| R2-Z1 | Background jobs | On `main`: `generate_batch`, `model_verify`, `model_smoke`; the `analysis` job comes next |
+| R0-Z8 | Candidate models | 10 models in `configs/models.yaml`; PR #8 |
+| H12 | Synthetic data | CT-4-exact Parquet, known answers and record checks; PR #9 |
+| R2-Z3 | Analysis skeleton | τ, Δ, labels, `units.parquet` and the analysis manifest; PR #10 |
 
-All 256 normal tests pass on a Windows computer without a GPU. Another 20 tests run against a real `llama-server` with a small model, and they pass too. They are skipped unless you ask for them.
+All 276 normal tests pass on a Windows computer without a GPU (on the PR #10 branch, which includes #8 and #9). Another 20 tests run against a real `llama-server` with a small model, and they pass too. They are skipped unless you ask for them.
 
 The list of things that still need a teammate's agreement is in [NEEDS_APPROVAL.md](NEEDS_APPROVAL.md).
 
 ## Progress tracker
 
-**Last updated:** 2026-12-24, after H12
+**Last updated:** 2026-12-24, after R2-Z3
 
 This compares the work done with every task the [master plan](../Implementation/IMPLEMENTATION_MASTER_PLAN.md) gives Zeeshan. It is updated after each task.
 
@@ -58,11 +59,11 @@ This compares the work done with every task the [master plan](../Implementation/
 | R0-Z5 | OpenAPI v0 and drift check | 1 | ✅ Merged | 1 |
 | R0-Z6 | Week-2 smoke on a real `llama-server` | 2 | ✅ Merged; the version lock still needs approval | 2 |
 | R0-Z7 | `/v1/score` and `P5ScoringTest` | 2 | ✅ Merged; keep-or-cut waits for T1–T5 | 2 |
-| R0-Z8 | Candidate `models.yaml` | 0.5 | 🟡 Built, on `zeeshan/r0-models` | 0.5 |
+| R0-Z8 | Candidate `models.yaml` | 0.5 | 🟡 Built, PR #8 | 0.5 |
 | R2-Z1 | Jobs API | 3 | 🟠 About 80%: `analysis` and `bfcl_pilot` jobs wait for R2-Z3 and R4-Z3 | 2.4 |
 | R2-Z2 | `hp_llmops` | 2 | ✅ Merged | 2 |
-| H12 (Z-4) | Synthetic CT-4 data and known answers | 2 | 🟡 Built, on `zeeshan/h12-synthetic` | 2 |
-| R2-Z3 | Analysis skeleton on synthetic data | 5 | ⬜ Not started | 0 |
+| H12 (Z-4) | Synthetic CT-4 data and known answers | 2 | 🟡 Built, PR #9 | 2 |
+| R2-Z3 | Analysis skeleton on synthetic data | 5 | 🟡 Built, PR #10; features provisional | 5 |
 | R3-Z1 | Week-6 benchmark | 3 | ⬜ Not started | 0 |
 | R3-Z2 | Cross-machine consistency method | 1.5 | ⬜ Not started | 0 |
 | R3-Z3 | `power_sim.py` | 2 | ⬜ Not started | 0 |
@@ -71,22 +72,22 @@ This compares the work done with every task the [master plan](../Implementation/
 | R4-Z2 | `OodHospitalEnv` | 2 | ⬜ Not started | 0 |
 | R4-Z3 | Optional BFCL bridge and pilot | 2 | ⬜ Not started | 0 |
 | R4-Z4 | Full analysis, predictors and serving endpoints | 10 | ⬜ Not started | 0 |
-| **Total** | | **47** | | **18.9** |
+| **Total** | | **47** | | **23.9** |
 
 ### Overall
 
 | Method | Result |
 |---|---|
-| Task count (R2-Z1 counted as 0.8) | 10.8 of 20 tasks, about **54%** |
-| Effort-weighted, R0 to R4 | 18.9 of 47 units, about **40%** |
-| Effort-weighted, whole plan: adds about 20 units for shared and later work (R0-A2, R1-A1/A2, R2-A1, R4-A1 to A3, R5 monitoring analyses, R6 final statistics and predictor artifact) | 18.9 of about 67 units, about **28%** |
+| Task count (R2-Z1 counted as 0.8) | 11.8 of 20 tasks, about **59%** |
+| Effort-weighted, R0 to R4 | 23.9 of 47 units, about **51%** |
+| Effort-weighted, whole plan: adds about 20 units for shared and later work (R0-A2, R1-A1/A2, R2-A1, R4-A1 to A3, R5 monitoring analyses, R6 final statistics and predictor artifact) | 23.9 of about 67 units, about **36%** |
 
 ### How to read it
 
 - The effort units are an estimate, not part of the plan. The plan does not size its tasks.
 - "Built" is not the same as approved. PRs #1 to #5 are merged but had no second reviewer, and the open decisions are in [NEEDS_APPROVAL.md](NEEDS_APPROVAL.md). A task can lose units if a review asks for changes.
 - Shared gates (IC-0, the W3 contract freeze, IC-1 to IC-3) are not counted. They also depend on other team members.
-- The service side is mostly done. The analysis side, the larger half, has started with its test data (H12).
+- The service side is mostly done. The analysis side, the larger half, has its test data (H12) and its skeleton (R2-Z3); the full analysis (R4-Z4) is the biggest task left.
 
 ## 0. Repository structure
 
@@ -393,6 +394,24 @@ The last three are open questions 16, 20 and 21 in [NEEDS_APPROVAL.md](NEEDS_APP
 
 **Files:** [synthetic_record.md](../synthetic_record.md), [test_ct4_synthetic.py](../../python/tests/test_ct4_synthetic.py)
 
+## 12. Analysis skeleton (R2-Z3)
+
+**What:** the first real analysis. It reads the experiment files, checks them, and works out for every unit whether the B setting helped, hurt or made no difference.
+
+**How:**
+
+1. **Check the input first.** Each file's fingerprint must match the export manifest before it is opened. The H12 checker then runs again. Any problem stops the analysis with `ANL_INPUT_INVALID` and a list of every finding. The turn-by-turn transcripts are never opened (CT-4).
+2. **Calibration run.** It compares the two repeat runs of EXP-2 in each (model, world) cell, to see how much results change by chance alone. That gives the noise floor τ, at least 0.05. The run records τ, which "locks" it.
+3. **Main run.** It must name the calibration run, or it stops with `ANL_TAU_NOT_LOCKED`. For each unit it compares the success rates of the A and B settings over the same 50 tasks, giving Δ. It then resamples the tasks 10,000 times for a 95% range, and labels the unit `help`, `neutral` or `hurt`. The label counts as **reliable** when the whole range is on one side of τ.
+4. **Missing data.** On unfinished data, a unit with missing tasks is left out and listed. On frozen data, nothing may be missing.
+5. **Safe writing.** Results go to a hidden temporary folder, which is renamed to `data/analysis/<analysis_id>/` only when everything is written. A crash leaves nothing half-written.
+
+**Result on the synthetic data:** all 72 units match the known answers exactly.
+
+**Not final:** the probe feature formula (Q as a plain average) waits for Namrata's item definitions, and the P5 feature waits for its name. The analysis job is not yet connected to the jobs API. Open questions 27 to 31 are in [NEEDS_APPROVAL.md](NEEDS_APPROVAL.md).
+
+**Files:** [analysis_record.md](../analysis_record.md), [run.py](../../python/src/hp_analysis/run.py), [test_ct5_analysis.py](../../python/tests/test_ct5_analysis.py)
+
 ## How to check it yourself
 
 Run these in the `python/` folder:
@@ -407,6 +426,15 @@ uv run mypy
 
 After an approved API change, update the description file with `uv run tests/update_openapi.py`.
 
+Regenerate the synthetic data (the result must not change) and run an analysis on it:
+
+```text
+uv run python -m hp_analysis.synthetic ../contracts/fixtures/ct4/synthetic
+uv run python -m hp_analysis <config.json>
+```
+
+A config needs at least `kind` (`calibration` or `main`), `roster`, `dataset_location` and `analysis_root`; a main analysis also needs `tau_analysis_id`. See [analysis_record.md](../analysis_record.md).
+
 ## What is not final yet
 
 | Item | What is needed |
@@ -418,9 +446,14 @@ After an approved API change, update the description file with `uv run tests/upd
 | The 120 s and 60 s time limits | The Week-6 benchmark |
 | GPU memory in `status` | Not measured yet, so it is always empty |
 | Running on Ubuntu | Not tested yet |
+| The candidate model list, and whether to keep the four models that think by default | Team review; the Week-6 benchmark (items 20 to 22) |
+| Probe item scores, how they combine into features, and the P5 feature's name | Namrata's item definitions (CT4-OP-2, CT5-OP-1) |
+| The analysis configuration, how τ is locked, and the bootstrap details | Sachin and Namrata; `prereg.md` by Week 8 (items 26 to 31) |
+| The shared CT-4 fixtures matching Sachin's real exports | Handoff H12 in Week 6 (items 23 to 25) |
 
 ## What has not been started
 
-- The `analysis` and `bfcl_pilot` jobs, `hp_analysis` and `hp_bfcl`
+- The `analysis` and `bfcl_pilot` jobs in the jobs API, and `hp_bfcl`
+- Baselines, predictors, splits and the other CT-5 tables (R4-Z4)
 
 The full task list is in [IMPLEMENTATION_ZEESHAN.md](../Implementation/IMPLEMENTATION_ZEESHAN.md).
