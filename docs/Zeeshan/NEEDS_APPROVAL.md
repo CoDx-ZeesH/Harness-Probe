@@ -1,6 +1,6 @@
 # Decisions That Need Approval
 
-**Last updated:** 2026-12-21
+**Last updated:** 2026-12-24
 
 Work continues while these are open, but each one must be agreed before its deadline. When one is settled, write the decision and the date in the Status column.
 
@@ -25,5 +25,8 @@ Work continues while these are open, but each one must be agreed before its dead
 | 17 | VRAM overhead and the accepted tolerance, measured per candidate model | Zeeshan | Week 6 | Open |
 | 18 | Job states `queued`, `running`, `succeeded`, `failed`, `cancelled` (CT-3 derived 6.7) | Sachin, Zeeshan | Week-3 freeze | Open |
 | 19 | Job choices left to the implementer: one job at a time, jobs kept in memory only, batch item fields, `model_verify` input, a SHA-256 mismatch reported instead of failing the job | Sachin, Namrata | Week 5 (handoff H10) | Open |
+| 20 | Four candidates think by default (Qwen3 0.6 B, 1.7 B, 4 B and SmolLM3). CT-3 has no field to turn thinking off. Options: keep only non-thinking models, turn it off with a `llama-server` launch flag, or add a CT-3 field (a contract change) | Whole team | Week-6 benchmark | Open |
+| 21 | SmolLM3's template puts today's date in every prompt, so the same messages give a different prompt on a different day. Keep it, fix the date, or drop the model | Whole team | Week-6 benchmark | Open |
+| 22 | Candidate list in `models.yaml` (10 models, 5 lineages, all Q4_K_M), and `param_b` taken from the size in each model's name. Check against any list in the Master Specification | Sachin, Namrata | Week-6 benchmark | Open |
 
-The measurements behind items 5 to 10 are in [week2_smoke.md](../week2_smoke.md), those behind items 11 to 15 in [p5_scoring.md](../p5_scoring.md), those behind items 16 and 17 in [llmops_record.md](../llmops_record.md), and those behind items 18 and 19 in [jobs_record.md](../jobs_record.md).
+The measurements behind items 5 to 10 are in [week2_smoke.md](../week2_smoke.md), those behind items 11 to 15 in [p5_scoring.md](../p5_scoring.md), those behind items 16 and 17 in [llmops_record.md](../llmops_record.md), those behind items 18 and 19 in [jobs_record.md](../jobs_record.md), and those behind items 20 to 22 in [models_record.md](../models_record.md). Gemma 3 is a real case of item 16.
