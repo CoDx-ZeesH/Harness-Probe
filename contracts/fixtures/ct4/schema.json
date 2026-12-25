@@ -1,0 +1,177 @@
+{
+  "description": "CT-4 dataset schemas as data, for the Java export tests and the Python analysis checks (Implementation plan Z-4). Columns, nullability and keys are CT-4 sections 4.1, 4.2 and 4.4 and CT-1 sections 4.3 and 6.1. Types are logical (CT-1 section 14); physical Parquet types are implementer-defined (CT-4 C4-D-5). If this file disagrees with CT-4, CT-4 is right.",
+  "contract_version": 1,
+  "logical_types": {
+    "string": "UTF-8 string",
+    "integer": "Any integer type",
+    "number": "Any floating-point or integer type",
+    "boolean": "Boolean",
+    "timestamp": "UTC timestamp with millisecond precision (CT-1 section 3)",
+    "enum": "String restricted to the values in enums[<enum>]"
+  },
+  "enums": {
+    "split": ["calib", "probe", "eval", "s4"],
+    "state": ["A", "B"],
+    "mechanism": ["schema", "parser", "decoding"],
+    "config_id": ["H0", "schema_B", "parser_B", "decoding_B", "inter_PB_DB"],
+    "execution_mode": ["mock", "real_inference"],
+    "slice_id": ["w1_files", "w2_calendar", "w3_inventory", "w4_ledger", "ood_hospital", "ood_smarthome", "smoke_toy", "bfcl_mt"],
+    "lineage": ["qwen", "llama", "gemma", "smollm", "phi"],
+    "failure_reason": ["format_budget", "step_limit", "context_overflow", "goal_unmet", "side_effect"],
+    "family": ["P1", "P2", "P3", "P4", "P5", "P6"],
+    "prefix_kind": ["early", "middle", "completion"],
+    "finish_reason": ["stop", "length", "error"],
+    "role": ["system", "user", "assistant"],
+    "parsed_kind": ["call", "final", "parse_failure"],
+    "verdict": ["success", "failure"]
+  },
+  "formats": {
+    "exp_id": "^EXP-[0-9]$",
+    "run_id": "^run-[0-9]{8}-[0-9]{6}-[0-9a-f]{6}$",
+    "task_id": "^(w1_files|w2_calendar|w3_inventory|w4_ledger|ood_hospital|ood_smarthome|smoke_toy|bfcl_mt)-(calib|probe|eval|s4)-[0-9]{3}$",
+    "prefix_id": "^(w1_files|w2_calendar|w3_inventory|w4_ledger|ood_hospital|ood_smarthome|smoke_toy|bfcl_mt)-(calib|probe|eval|s4)-[0-9]{3}-p[0-9]{2}$",
+    "model_id": "^[a-z0-9_-]{1,64}$",
+    "sha256": "^[0-9a-f]{64}$",
+    "machine_id": "^[a-z0-9_-]{1,32}$",
+    "git_commit": "^[0-9a-f]{40}$"
+  },
+  "provenance": [
+    {"name": "llama_cpp_build", "type": "string", "nullable": false},
+    {"name": "server_fingerprint", "type": "string", "nullable": false},
+    {"name": "comparability_key", "type": "string", "nullable": false, "format": "sha256"},
+    {"name": "ctx_per_slot", "type": "integer", "nullable": false},
+    {"name": "slots", "type": "integer", "nullable": false},
+    {"name": "cache_type_k", "type": "string", "nullable": false},
+    {"name": "cache_type_v", "type": "string", "nullable": false},
+    {"name": "machine_id", "type": "string", "nullable": false, "format": "machine_id"},
+    {"name": "git_commit", "type": "string", "nullable": false, "format": "git_commit"},
+    {"name": "contract_version", "type": "integer", "nullable": false},
+    {"name": "created_at", "type": "timestamp", "nullable": false},
+    {"name": "prompts_sha256", "type": "string", "nullable": false, "format": "sha256"},
+    {"name": "execution_mode", "type": "enum", "enum": "execution_mode", "nullable": false},
+    {"name": "hardware_profile", "type": "string", "nullable": false},
+    {"name": "runtime_profile", "type": "string", "nullable": false}
+  ],
+  "datasets": {
+    "episodes": {
+      "file": "episodes.parquet",
+      "key": ["model_id", "slice_id", "split", "task_id", "config_id", "replicate_id"],
+      "provenance": true,
+      "columns": [
+        {"name": "episode_id", "type": "string", "nullable": false, "format": "sha256"},
+        {"name": "model_id", "type": "string", "nullable": false, "format": "model_id"},
+        {"name": "slice_id", "type": "enum", "enum": "slice_id", "nullable": false},
+        {"name": "split", "type": "enum", "enum": "split", "nullable": false},
+        {"name": "task_id", "type": "string", "nullable": false, "format": "task_id"},
+        {"name": "config_id", "type": "enum", "enum": "config_id", "nullable": false},
+        {"name": "replicate_id", "type": "integer", "nullable": false},
+        {"name": "run_id", "type": "string", "nullable": false, "format": "run_id"},
+        {"name": "exp_id", "type": "string", "nullable": false, "format": "exp_id"},
+        {"name": "lineage", "type": "enum", "enum": "lineage", "nullable": false},
+        {"name": "param_b", "type": "number", "nullable": false},
+        {"name": "task_seed", "type": "integer", "nullable": false},
+        {"name": "tier", "type": "integer", "nullable": false},
+        {"name": "template_id", "type": "string", "nullable": false},
+        {"name": "success", "type": "boolean", "nullable": false},
+        {"name": "failure_reason", "type": "enum", "enum": "failure_reason", "nullable": true},
+        {"name": "terminated_properly", "type": "boolean", "nullable": false},
+        {"name": "targets_matched", "type": "integer", "nullable": false},
+        {"name": "targets_total", "type": "integer", "nullable": false},
+        {"name": "side_effect_count", "type": "integer", "nullable": false},
+        {"name": "steps", "type": "integer", "nullable": false},
+        {"name": "format_errors", "type": "integer", "nullable": false},
+        {"name": "tool_errors", "type": "integer", "nullable": false},
+        {"name": "cache_hits", "type": "integer", "nullable": false},
+        {"name": "steps_on_gold_prefix", "type": "integer", "nullable": true},
+        {"name": "finish_stop", "type": "integer", "nullable": false},
+        {"name": "finish_length", "type": "integer", "nullable": false},
+        {"name": "prompt_tokens", "type": "integer", "nullable": false},
+        {"name": "completion_tokens", "type": "integer", "nullable": false},
+        {"name": "wall_ms", "type": "integer", "nullable": false}
+      ]
+    },
+    "probes": {
+      "file": "probes.parquet",
+      "key": ["model_id", "slice_id", "task_id", "prefix_id", "family", "config_id", "replicate_id"],
+      "provenance": true,
+      "columns": [
+        {"name": "model_id", "type": "string", "nullable": false, "format": "model_id"},
+        {"name": "slice_id", "type": "enum", "enum": "slice_id", "nullable": false},
+        {"name": "task_id", "type": "string", "nullable": false, "format": "task_id"},
+        {"name": "prefix_id", "type": "string", "nullable": false, "format": "prefix_id"},
+        {"name": "family", "type": "enum", "enum": "family", "nullable": false},
+        {"name": "config_id", "type": "enum", "enum": "config_id", "nullable": false},
+        {"name": "replicate_id", "type": "integer", "nullable": false},
+        {"name": "run_id", "type": "string", "nullable": false, "format": "run_id"},
+        {"name": "lineage", "type": "enum", "enum": "lineage", "nullable": false},
+        {"name": "param_b", "type": "number", "nullable": false},
+        {"name": "prefix_kind", "type": "enum", "enum": "prefix_kind", "nullable": false},
+        {"name": "mechanism", "type": "enum", "enum": "mechanism", "nullable": true},
+        {"name": "state", "type": "enum", "enum": "state", "nullable": false},
+        {"name": "metric_name", "type": "string", "nullable": false},
+        {"name": "value", "type": "number", "nullable": false},
+        {"name": "parsed_ok", "type": "boolean", "nullable": true},
+        {"name": "matches_gold", "type": "boolean", "nullable": true},
+        {"name": "finish_reason", "type": "enum", "enum": "finish_reason", "nullable": true},
+        {"name": "tokens_in", "type": "integer", "nullable": false},
+        {"name": "tokens_out", "type": "integer", "nullable": false},
+        {"name": "from_cache", "type": "boolean", "nullable": false},
+        {"name": "raw_reply", "type": "string", "nullable": true},
+        {"name": "source_family", "type": "enum", "enum": "family", "nullable": true},
+        {"name": "source_config_id", "type": "enum", "enum": "config_id", "nullable": true}
+      ]
+    },
+    "episode_turns": {
+      "file": "episode_turns.parquet",
+      "key": ["episode_id", "turn_index"],
+      "provenance": false,
+      "python_reads": false,
+      "columns": [
+        {"name": "episode_id", "type": "string", "nullable": false, "format": "sha256"},
+        {"name": "turn_index", "type": "integer", "nullable": false},
+        {"name": "role", "type": "enum", "enum": "role", "nullable": false},
+        {"name": "content", "type": "string", "nullable": false},
+        {"name": "finish_reason", "type": "enum", "enum": "finish_reason", "nullable": true},
+        {"name": "tokens_in", "type": "integer", "nullable": true},
+        {"name": "tokens_out", "type": "integer", "nullable": true},
+        {"name": "from_cache", "type": "boolean", "nullable": true},
+        {"name": "parsed_kind", "type": "enum", "enum": "parsed_kind", "nullable": true},
+        {"name": "parsed_json", "type": "string", "nullable": true},
+        {"name": "final_state_diff", "type": "string", "nullable": true}
+      ]
+    },
+    "qa_ratings": {
+      "file": "qa_ratings.parquet",
+      "key": ["episode_id", "rater_id"],
+      "provenance": false,
+      "columns": [
+        {"name": "episode_id", "type": "string", "nullable": false, "format": "sha256"},
+        {"name": "rater_id", "type": "string", "nullable": false},
+        {"name": "verdict", "type": "enum", "enum": "verdict", "nullable": false},
+        {"name": "rated_at", "type": "timestamp", "nullable": false}
+      ]
+    }
+  },
+  "probe_configs": {
+    "P1": ["H0", "schema_B", "parser_B", "decoding_B"],
+    "P2": ["H0", "parser_B"],
+    "P3": ["H0", "schema_B"],
+    "P4": ["H0", "decoding_B"],
+    "P5": ["H0", "schema_B"],
+    "P6": ["H0", "decoding_B"]
+  },
+  "config_mechanism": {
+    "H0": {"state": "A", "mechanism": null},
+    "schema_B": {"state": "B", "mechanism": "schema"},
+    "parser_B": {"state": "B", "mechanism": "parser"},
+    "decoding_B": {"state": "B", "mechanism": "decoding"}
+  },
+  "derived_rows": [
+    {"family": "P1", "config_id": "parser_B", "source_family": "P1", "source_config_id": "H0"},
+    {"family": "P2", "config_id": "parser_B", "source_family": "P2", "source_config_id": "H0"},
+    {"family": "P1", "config_id": "schema_B", "source_family": "P3", "source_config_id": "schema_B"}
+  ],
+  "core_slices": ["w1_files", "w2_calendar", "w3_inventory", "w4_ledger"],
+  "s4_slices": ["ood_hospital", "ood_smarthome"],
+  "abnormal_failure_reasons": ["format_budget", "step_limit", "context_overflow"]
+}

@@ -1,0 +1,28 @@
+{
+  "description": "Invalid fixtures for CT4-T01, as edits to the valid synthetic dataset in synthetic/. Apply one case's edit to a copy of the named dataset, check it, and expect exactly the listed codes. 'where' selects the first row, in file order, whose columns equal the given values. Ops: drop_column, add_column (string column of 'x'), set (one row), duplicate_row. Cases marked 'invariant' are checked across episodes and probes together (CT-5 5.1). ANL_INPUT_INVALID marks the two failures without a CT-4 code (an unexpected column, a wrong type).",
+  "cases": [
+    {"id": "missing_provenance_column", "dataset": "episodes", "op": "drop_column", "column": "git_commit", "expected_codes": ["REC_PROVENANCE_MISSING"]},
+    {"id": "missing_column", "dataset": "probes", "op": "drop_column", "column": "prefix_kind", "expected_codes": ["REC_COLUMN_NULL"]},
+    {"id": "unexpected_column", "dataset": "episodes", "op": "add_column", "column": "gpu_profile", "expected_codes": ["ANL_INPUT_INVALID"]},
+    {"id": "null_provenance", "dataset": "probes", "op": "set", "where": {}, "column": "machine_id", "value": null, "expected_codes": ["REC_PROVENANCE_MISSING"]},
+    {"id": "null_mandatory", "dataset": "episodes", "op": "set", "where": {}, "column": "tier", "value": null, "expected_codes": ["REC_COLUMN_NULL"]},
+    {"id": "unknown_enum", "dataset": "episodes", "op": "set", "where": {}, "column": "lineage", "value": "mistral", "expected_codes": ["CFG_UNKNOWN_ENUM"]},
+    {"id": "bad_task_id", "dataset": "probes", "op": "set", "where": {}, "column": "task_id", "value": "w1_files-probe-7", "expected_codes": ["REC_ID_INVALID", "REC_REFERENCE_MISSING"]},
+    {"id": "episode_id_not_from_key", "dataset": "episodes", "op": "set", "where": {}, "column": "episode_id", "value": "0000000000000000000000000000000000000000000000000000000000000000", "expected_codes": ["REC_ID_INVALID"]},
+    {"id": "duplicate_key", "dataset": "episodes", "op": "duplicate_row", "where": {}, "expected_codes": ["REC_PK_DUPLICATE"]},
+    {"id": "failure_reason_on_success", "dataset": "episodes", "op": "set", "where": {"success": true}, "column": "failure_reason", "value": "goal_unmet", "expected_codes": ["REC_COLUMN_NULL"]},
+    {"id": "no_failure_reason_on_failure", "dataset": "episodes", "op": "set", "where": {"success": false}, "column": "failure_reason", "value": null, "expected_codes": ["REC_COLUMN_NULL"]},
+    {"id": "abnormal_end_terminated", "dataset": "episodes", "op": "set", "where": {"failure_reason": "step_limit"}, "column": "terminated_properly", "value": true, "expected_codes": ["REC_COLUMN_NULL"]},
+    {"id": "state_disagrees_with_config", "dataset": "probes", "op": "set", "where": {"config_id": "H0"}, "column": "state", "value": "B", "expected_codes": ["REC_CONFIG_ID_INVALID"]},
+    {"id": "mechanism_on_h0", "dataset": "probes", "op": "set", "where": {"config_id": "H0"}, "column": "mechanism", "value": "schema", "expected_codes": ["REC_CONFIG_ID_INVALID"]},
+    {"id": "config_not_used_by_family", "dataset": "probes", "op": "set", "where": {"family": "P4", "config_id": "decoding_B"}, "column": "config_id", "value": "parser_B", "expected_codes": ["REC_CONFIG_ID_INVALID"]},
+    {"id": "s4_probe", "dataset": "probes", "op": "set", "where": {"family": "P4"}, "column": "slice_id", "value": "ood_hospital", "expected_codes": ["REC_S4_PROBE"]},
+    {"id": "derived_row_with_tokens", "dataset": "probes", "op": "set", "where": {"family": "P2", "config_id": "parser_B"}, "column": "tokens_in", "value": 120, "expected_codes": ["REC_REFERENCE_MISSING"]},
+    {"id": "derived_row_wrong_source", "dataset": "probes", "op": "set", "where": {"family": "P1", "config_id": "schema_B"}, "column": "source_family", "value": "P1", "expected_codes": ["REC_REFERENCE_MISSING"]},
+    {"id": "derived_row_without_source", "dataset": "probes", "op": "set", "where": {"family": "P3", "config_id": "schema_B"}, "column": "prefix_id", "value": "w1_files-probe-099-p00", "expected_codes": ["REC_REFERENCE_MISSING"]},
+    {"id": "mock_row", "dataset": "probes", "op": "set", "where": {}, "column": "execution_mode", "value": "mock", "invariant": true, "expected_codes": ["REC_MOCK_IN_COLLECTION"]},
+    {"id": "param_b_conflict", "dataset": "episodes", "op": "set", "where": {}, "column": "param_b", "value": 9.5, "invariant": true, "expected_codes": ["REC_PARAM_B_CONFLICT"]},
+    {"id": "comparability_key_conflict", "dataset": "probes", "op": "set", "where": {}, "column": "comparability_key", "value": "1111111111111111111111111111111111111111111111111111111111111111", "invariant": true, "expected_codes": ["CMP_KEY_MISMATCH"]},
+    {"id": "prompts_sha256_conflict", "dataset": "episodes", "op": "set", "where": {}, "column": "prompts_sha256", "value": "2222222222222222222222222222222222222222222222222222222222222222", "invariant": true, "expected_codes": ["CMP_PROMPT_MISMATCH"]}
+  ]
+}
