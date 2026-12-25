@@ -28,6 +28,7 @@ The vocabulary arrays are skipped, so the reader takes about 0.3 s on a 469 MiB 
 - A template that silently drops the system message gives `false`.
 - A template that folds the system text into the user turn itself gives `true`, because the text is kept.
 - A template that fails even without a system message is reported as an error.
+- The Hugging Face tag `{% generation %}...{% endgeneration %}` (used by SmolLM3) is rendered as plain text, as `transformers` does. Added 2026-12-24 after R0-Z8 found it.
 
 **VRAM estimate.**
 
