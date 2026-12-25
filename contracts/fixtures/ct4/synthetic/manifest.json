@@ -1,0 +1,36 @@
+{
+  "files": {
+    "episodes.parquet": {
+      "sha256": "f0dd58c73956cc46b7dfd87972df63893cf104e07c5df9dbb5a6858f5defe41b",
+      "rows": 6960
+    },
+    "probes.parquet": {
+      "sha256": "f8a29fe8b467b3cbc9d3e7d88000814c6eb85a45037272729a10fec4111c07f7",
+      "rows": 16560
+    }
+  },
+  "contract_version": 1,
+  "run_ids": [
+    "run-20260105-000000-000002",
+    "run-20260105-000000-000003",
+    "run-20260105-000000-000004",
+    "run-20260105-000000-000005"
+  ],
+  "comparability_keys": {
+    "syn_qwen_small": "8ee978bb3f3e8165877f84e55a86e1476d3d02f71161c9ecfd6a999c956d494f",
+    "syn_qwen_large": "a0adcdd27b6a02041f05c472f059c722c018bbe28fa84c6fe74b962eccacb358",
+    "syn_llama": "7112abfd8be8ee4f45330768866e9ad0cb013f7ec48bfc6d6af9f8c194028fea",
+    "syn_gemma": "78d8ef4d06a8982256efdd78ddaa1e9b19b6f2d6604740951fe4d1691faff02d",
+    "syn_smollm": "fd9fdd5ccfcb5bee5e4395b74fcbacd2b48ec5d7185dcc825c3a72675e75be4a",
+    "syn_phi": "d464d16d4a53df349a579cb2a76408b9c2bc2725b3c66af3b1e1543a1a2221eb"
+  },
+  "prompts_sha256": [
+    "ecb279fc932457a813c61030e4e29e927b689fb03bde4e2cb5e9c38c3d637206"
+  ],
+  "execution_modes": [
+    "real_inference"
+  ],
+  "created_at": "2026-01-05T00:00:00.000Z",
+  "git_commit": "0000000000000000000000000000000000000000",
+  "synthetic": true
+}

@@ -11,7 +11,7 @@ This is the shared progress page for the whole team. It says what is built, how 
 
 | Person | Area | Plan tasks with code on `main` | Detailed page |
 |---|---|---|---|
-| Zeeshan | Python: `hp_inference`, `hp_llmops`; model registry | R0-Z1 to R0-Z8, R2-Z1 (part), R2-Z2 | [Zeeshan/](Zeeshan/) |
+| Zeeshan | Python: `hp_inference`, `hp_llmops`, `hp_analysis` (started); model registry | R0-Z1 to R0-Z8, R2-Z1 (part), R2-Z2, H12 | [Zeeshan/](Zeeshan/) |
 | Sachin | Java: Maven, `hp-contracts`, `hp-engine`; early versions of `hp-mech` and `hp-worlds` | R0-S1 (part), R0-S3; first drafts of R0-S5 and of Nikhil's R2-N1, R2-N2, R2-N5 | Not yet in the repo |
 | Nikhil | Harness (`hp-mech`), worlds framework | None yet | — |
 | Namrata | Worlds content, probes, QA, Panel | None yet | — |
@@ -42,8 +42,9 @@ There is no CI yet (`.github/workflows` does not exist). Every result above come
 | R2-Z2 | `hp_llmops`: GGUF reader, SHA-256 check (`MODEL_HASH_MISMATCH`), system-role check, VRAM estimate, readiness smoke | Done; VRAM numbers provisional until Week 6 |
 | R2-Z1 | Jobs API: `generate_batch`, `model_verify`, `model_smoke`, event stream | Done; the `analysis` and `bfcl_pilot` jobs come with R2-Z3 and R4-Z3 |
 | R0-Z8 | `configs/models.yaml`: 10 candidate models, 5 lineages, all Q4_K_M, SHA-256 from Hugging Face; checked against CT-1 §11.1 | Done (`zeeshan/r0-models`); list open for team review |
+| H12 (Z-4) | Synthetic CT-4 data: `contracts/fixtures/ct4/` with `schema.json`, a complete synthetic dataset, known answers and 23 invalid cases; record checks in `hp_analysis.records` | Done (`zeeshan/h12-synthetic`); item metrics are placeholders until CT4-OP-2 |
 
-Details: [Zeeshan/IMPLEMENTED_SO_FAR.md](Zeeshan/IMPLEMENTED_SO_FAR.md). Open decisions: [Zeeshan/NEEDS_APPROVAL.md](Zeeshan/NEEDS_APPROVAL.md). Measurements: [models_record.md](models_record.md), [week2_smoke.md](week2_smoke.md), [p5_scoring.md](p5_scoring.md), [llmops_record.md](llmops_record.md), [jobs_record.md](jobs_record.md).
+Details: [Zeeshan/IMPLEMENTED_SO_FAR.md](Zeeshan/IMPLEMENTED_SO_FAR.md). Open decisions: [Zeeshan/NEEDS_APPROVAL.md](Zeeshan/NEEDS_APPROVAL.md). Measurements: [synthetic_record.md](synthetic_record.md), [models_record.md](models_record.md), [week2_smoke.md](week2_smoke.md), [p5_scoring.md](p5_scoring.md), [llmops_record.md](llmops_record.md), [jobs_record.md](jobs_record.md).
 
 ## Sachin: Java side (PR #6)
 
@@ -66,7 +67,11 @@ The PR #6 description mentions `docs/Sachin/PROGRESS_REPORT_FEATURE_SACHIN_PROJE
 
 ## Open issues
 
-### 0. For Java: the model registry is now real
+### 0. For Java: shared CT-4 fixtures
+
+`contracts/fixtures/ct4/` now holds `schema.json` (the CT-4 tables as data), a synthetic dataset and `invalid_cases.json`. Java's export tests can use them directly; see the README there. The export manifest's field names are a proposal (item 25 in [Zeeshan/NEEDS_APPROVAL.md](Zeeshan/NEEDS_APPROVAL.md)).
+
+### 0b. For Java: the model registry is now real
 
 `configs/models.yaml` now holds 10 `candidate` entries instead of an empty list. Java's config loader should accept `candidate` before the Week-9 roster lock (CT-1 §11.1). Four of the models think by default and SmolLM3 puts the date in its prompts: see items 20 and 21 in [Zeeshan/NEEDS_APPROVAL.md](Zeeshan/NEEDS_APPROVAL.md).
 
