@@ -87,8 +87,19 @@ public final class InferenceApiModels {
             String finishReason,
             Integer promptTokens,
             Integer completionTokens,
+            Map<String, Object> timings,
             String serverFingerprint
-    ) {}
+    ) {
+        public GenerateResponse(
+                String text,
+                String finishReason,
+                Integer promptTokens,
+                Integer completionTokens,
+                String serverFingerprint
+        ) {
+            this(text, finishReason, promptTokens, completionTokens, Map.of(), serverFingerprint);
+        }
+    }
 
     public record InferenceRequest(
             String model,

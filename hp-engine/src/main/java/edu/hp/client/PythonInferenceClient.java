@@ -22,13 +22,16 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 public final class PythonInferenceClient {
 
     private static final String CONTRACT_VERSION = "1";
-    private static final Set<Integer> RETRYABLE_STATUS = Set.of(408, 429, 502, 503, 504);
+    private static final int MAX_CT3_RETRIES = 3;
+    private static final Set<String> RETRYABLE_ERROR_CODES = Set.of("BUSY", "SERVER_UNREACHABLE", "TIMEOUT");
+    private static final long[] CT3_RETRY_DELAY_MS = {1_000L, 4_000L, 16_000L};
     private static final Sampling DEFAULT_SAMPLING = new Sampling(0.0, 1.0, 0, 0L, 512);
 
     private final URI generateUri;
@@ -39,7 +42,7 @@ public final class PythonInferenceClient {
     private final HttpClient httpClient;
 
     public PythonInferenceClient(String baseUrl, Duration timeout) {
-        this(baseUrl, null, timeout, 2, Duration.ofMillis(200));
+        this(baseUrl, null, timeout, MAX_CT3_RETRIES, Duration.ofSeconds(1));
     }
 
     public PythonInferenceClient(
@@ -55,7 +58,7 @@ public final class PythonInferenceClient {
         if (maxRetries < 0) {
             throw new IllegalArgumentException("maxRetries must be >= 0");
         }
-        this.maxRetries = maxRetries;
+        this.maxRetries = Math.min(maxRetries, MAX_CT3_RETRIES);
         this.bearerToken = (bearerToken == null || bearerToken.isBlank()) ? null : bearerToken.trim();
 
         String normalized = baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
@@ -96,9 +99,16 @@ public final class PythonInferenceClient {
                 );
                 int status = response.statusCode();
                 if (status >= 200 && status < 300) {
-                    return parseGenerateResponse(response.body());
+                    GenerateResponse parsed = parseGenerateResponse(response.body());
+                    if ("error".equalsIgnoreCase(parsed.finishReason()) && attempt < maxRetries) {
+                        sleepBackoff(attempt);
+                        attempt++;
+                        continue;
+                    }
+                    return parsed;
                 }
-                if (RETRYABLE_STATUS.contains(status) && attempt < maxRetries) {
+                String errorCode = extractErrorCode(response.body());
+                if (errorCode != null && RETRYABLE_ERROR_CODES.contains(errorCode) && attempt < maxRetries) {
                     sleepBackoff(attempt);
                     attempt++;
                     continue;
@@ -122,9 +132,10 @@ public final class PythonInferenceClient {
     }
 
     private void sleepBackoff(int attempt) {
-        long delayMs = retryBackoff.toMillis() * (1L << Math.min(attempt, 4));
+        int idx = Math.min(Math.max(attempt, 0), CT3_RETRY_DELAY_MS.length - 1);
+        long delayMs = CT3_RETRY_DELAY_MS[idx];
         try {
-            Thread.sleep(Math.max(50L, delayMs));
+            Thread.sleep(delayMs);
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
             throw new InferenceClientException("Interrupted during retry backoff", ex);
@@ -173,34 +184,56 @@ public final class PythonInferenceClient {
     }
 
     static GenerateResponse parseGenerateResponse(String body) {
-        if (body == null || body.isBlank()) {
-            throw new InferenceClientException("Inference response body is empty");
-        }
-        String trimmed = body.trim();
-        if (!trimmed.startsWith("{") || !trimmed.endsWith("}")) {
-            throw new InferenceClientException("Inference response must be a JSON object");
-        }
-        String text = extractJsonString(trimmed, "text");
+        Map<String, Object> obj = parseJsonObject(body, "Inference response");
+        String text = asString(obj.get("text"));
         if (text == null) {
             throw new InferenceClientException("Inference response missing 'text' field");
         }
-        String finishReason = extractJsonString(trimmed, "finish_reason");
-        Integer promptTokens = extractJsonInt(trimmed, "prompt_tokens");
-        Integer completionTokens = extractJsonInt(trimmed, "completion_tokens");
-        String fingerprint = extractJsonString(trimmed, "server_fingerprint");
-        return new GenerateResponse(text, finishReason, promptTokens, completionTokens, fingerprint);
+        String finishReason = asString(obj.get("finish_reason"));
+        Integer promptTokens = asInteger(obj.get("prompt_tokens"));
+        Integer completionTokens = asInteger(obj.get("completion_tokens"));
+        Map<String, Object> timings = asObjectMap(obj.get("timings"));
+        String fingerprint = asString(obj.get("server_fingerprint"));
+        return new GenerateResponse(text, finishReason, promptTokens, completionTokens, timings, fingerprint);
     }
 
-    private static String extractJsonString(String json, String key) {
-        Pattern p = Pattern.compile("\"" + Pattern.quote(key) + "\"\\s*:\\s*\"((?:\\\\.|[^\"\\\\])*)\"");
-        Matcher m = p.matcher(json);
-        return m.find() ? unescape(m.group(1)) : null;
+    private static String extractErrorCode(String body) {
+        if (body == null || body.isBlank()) {
+            return null;
+        }
+        try {
+            Map<String, Object> obj = parseJsonObject(body, "Error envelope");
+            Map<String, Object> errorObj = asObjectMap(obj.get("error"));
+            String code = errorObj != null ? asString(errorObj.get("code")) : asString(obj.get("code"));
+            return code == null ? null : code.trim();
+        } catch (InferenceClientException ignored) {
+            return null;
+        }
     }
 
-    private static Integer extractJsonInt(String json, String key) {
-        Pattern p = Pattern.compile("\"" + Pattern.quote(key) + "\"\\s*:\\s*(-?\\d+)");
-        Matcher m = p.matcher(json);
-        return m.find() ? Integer.valueOf(m.group(1)) : null;
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> asObjectMap(Object value) {
+        return (value instanceof Map<?, ?> m) ? (Map<String, Object>) m : Map.of();
+    }
+
+    private static String asString(Object value) {
+        return (value instanceof String s) ? s : null;
+    }
+
+    private static Integer asInteger(Object value) {
+        if (value instanceof Number n) {
+            return n.intValue();
+        }
+        return null;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> parseJsonObject(String body, String label) {
+        if (body == null || body.isBlank()) {
+            throw new InferenceClientException(label + " body is empty");
+        }
+        Object parsed = new JsonParser(body).parseRootObject(label);
+        return (Map<String, Object>) parsed;
     }
 
     private static String escape(String s) {
@@ -220,24 +253,172 @@ public final class PythonInferenceClient {
         return out.toString();
     }
 
-    private static String unescape(String s) {
-        StringBuilder out = new StringBuilder(s.length());
-        for (int i = 0; i < s.length(); i++) {
-            char c = s.charAt(i);
-            if (c == '\\' && i + 1 < s.length()) {
-                char next = s.charAt(++i);
-                switch (next) {
-                    case '"' -> out.append('"');
-                    case '\\' -> out.append('\\');
-                    case 'n' -> out.append('\n');
-                    case 'r' -> out.append('\r');
-                    case 't' -> out.append('\t');
-                    default -> out.append(next);
+    private static final class JsonParser {
+        private final String input;
+        private int pos;
+
+        JsonParser(String input) {
+            this.input = input;
+        }
+
+        Map<String, Object> parseRootObject(String label) {
+            skipWhitespace();
+            if (pos >= input.length() || input.charAt(pos) != '{') {
+                throw new InferenceClientException(label + " must be a JSON object");
+            }
+            Map<String, Object> obj = parseObject();
+            skipWhitespace();
+            if (pos != input.length()) {
+                throw new InferenceClientException("Unexpected trailing content in " + label.toLowerCase());
+            }
+            return obj;
+        }
+
+        private Object parseValue() {
+            skipWhitespace();
+            if (pos >= input.length()) {
+                throw new InferenceClientException("Unexpected end of JSON");
+            }
+            char c = input.charAt(pos);
+            return switch (c) {
+                case '{' -> parseObject();
+                case '[' -> parseArray();
+                case '"' -> parseString();
+                case 't' -> parseLiteral("true", Boolean.TRUE);
+                case 'f' -> parseLiteral("false", Boolean.FALSE);
+                case 'n' -> parseLiteral("null", null);
+                default -> parseNumber();
+            };
+        }
+
+        private Map<String, Object> parseObject() {
+            expect('{');
+            Map<String, Object> map = new LinkedHashMap<>();
+            skipWhitespace();
+            if (peek('}')) {
+                pos++;
+                return map;
+            }
+            while (true) {
+                String key = parseString();
+                skipWhitespace();
+                expect(':');
+                Object val = parseValue();
+                map.put(key, val);
+                skipWhitespace();
+                if (peek('}')) {
+                    pos++;
+                    break;
                 }
-            } else {
-                out.append(c);
+                expect(',');
+            }
+            return map;
+        }
+
+        private List<Object> parseArray() {
+            expect('[');
+            List<Object> list = new ArrayList<>();
+            skipWhitespace();
+            if (peek(']')) {
+                pos++;
+                return list;
+            }
+            while (true) {
+                list.add(parseValue());
+                skipWhitespace();
+                if (peek(']')) {
+                    pos++;
+                    break;
+                }
+                expect(',');
+            }
+            return list;
+        }
+
+        private String parseString() {
+            expect('"');
+            StringBuilder sb = new StringBuilder();
+            while (pos < input.length()) {
+                char c = input.charAt(pos++);
+                if (c == '"') {
+                    return sb.toString();
+                }
+                if (c == '\\') {
+                    if (pos >= input.length()) {
+                        throw new InferenceClientException("Unterminated escape in JSON string");
+                    }
+                    char esc = input.charAt(pos++);
+                    switch (esc) {
+                        case '"' -> sb.append('"');
+                        case '\\' -> sb.append('\\');
+                        case '/' -> sb.append('/');
+                        case 'b' -> sb.append('\b');
+                        case 'f' -> sb.append('\f');
+                        case 'n' -> sb.append('\n');
+                        case 'r' -> sb.append('\r');
+                        case 't' -> sb.append('\t');
+                        case 'u' -> {
+                            if (pos + 4 > input.length()) {
+                                throw new InferenceClientException("Invalid unicode escape in JSON");
+                            }
+                            sb.append((char) Integer.parseInt(input.substring(pos, pos + 4), 16));
+                            pos += 4;
+                        }
+                        default -> throw new InferenceClientException("Invalid escape \\" + esc + " in JSON");
+                    }
+                } else {
+                    sb.append(c);
+                }
+            }
+            throw new InferenceClientException("Unterminated JSON string");
+        }
+
+        private Object parseLiteral(String literal, Object value) {
+            if (!input.startsWith(literal, pos)) {
+                throw new InferenceClientException("Invalid JSON literal at position " + pos);
+            }
+            pos += literal.length();
+            return value;
+        }
+
+        private Number parseNumber() {
+            int start = pos;
+            if (peek('-')) pos++;
+            while (pos < input.length() && Character.isDigit(input.charAt(pos))) pos++;
+            boolean isFloat = false;
+            if (pos < input.length() && input.charAt(pos) == '.') {
+                isFloat = true;
+                pos++;
+                while (pos < input.length() && Character.isDigit(input.charAt(pos))) pos++;
+            }
+            if (pos < input.length() && (input.charAt(pos) == 'e' || input.charAt(pos) == 'E')) {
+                isFloat = true;
+                pos++;
+                if (pos < input.length() && (input.charAt(pos) == '+' || input.charAt(pos) == '-')) pos++;
+                while (pos < input.length() && Character.isDigit(input.charAt(pos))) pos++;
+            }
+            if (start == pos) {
+                throw new InferenceClientException("Invalid JSON number at position " + pos);
+            }
+            String num = input.substring(start, pos);
+            return isFloat ? Double.valueOf(num) : Long.valueOf(num);
+        }
+
+        private void skipWhitespace() {
+            while (pos < input.length() && Character.isWhitespace(input.charAt(pos))) {
+                pos++;
             }
         }
-        return out.toString();
+
+        private boolean peek(char expected) {
+            return pos < input.length() && input.charAt(pos) == expected;
+        }
+
+        private void expect(char expected) {
+            if (pos >= input.length() || input.charAt(pos) != expected) {
+                throw new InferenceClientException("Expected '" + expected + "' at position " + pos);
+            }
+            pos++;
+        }
     }
 }
