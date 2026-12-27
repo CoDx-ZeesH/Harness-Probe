@@ -19,6 +19,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -205,7 +206,7 @@ public final class PythonInferenceClient {
             Map<String, Object> obj = parseJsonObject(body, "Error envelope");
             Map<String, Object> errorObj = asObjectMap(obj.get("error"));
             String code = errorObj != null ? asString(errorObj.get("code")) : asString(obj.get("code"));
-            return code == null ? null : code.trim();
+            return code == null ? null : code.trim().toUpperCase(Locale.ROOT);
         } catch (InferenceClientException ignored) {
             return null;
         }
