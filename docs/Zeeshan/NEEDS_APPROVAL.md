@@ -1,6 +1,6 @@
 # Decisions That Need Approval
 
-**Last updated:** 2026-12-24
+**Last updated:** 2027-01-02
 
 Work continues while these are open, but each one must be agreed before its deadline. When one is settled, write the decision and the date in the Status column.
 
@@ -33,9 +33,10 @@ Work continues while these are open, but each one must be agreed before its dead
 | 25 | Field names of the export `manifest.json` (CT-4 §4.5 leaves them to the implementer), as proposed in `contracts/fixtures/ct4/synthetic/manifest.json` | Sachin | Handoff H12 (Week 6) | Open |
 | 26 | τ's P90 uses linear interpolation. To be written into `prereg.md` | Zeeshan, Namrata | Week 8 (Z-2) | Open |
 | 27 | Analysis configuration (CT-3 leaves the `analysis` job input open): `kind`, `roster`, `dataset_location`, `analysis_root`, `tau_analysis_id`, `seed`, `bootstrap_draws`, `headline_m`, `splits`. Java passes the primary roster. A calibration analysis locks τ; a main analysis names it | Sachin, Namrata | Week 5 (handoff H10) | Open |
-| 28 | A dataset is frozen when its directory holds `MANIFEST.json` from `hp freeze` | Sachin | Week 5 | Open |
+| 28 | How an analysis knows its data is frozen. CT-4 §4.5 writes `data/freeze/MANIFEST.json`, but CT-3 §3.4 lets the analysis read only `data/parquet/`. The code looks for `MANIFEST.json` beside the Parquet files, so today a job always records `dataset_frozen: false`. Options: the analysis also reads `data/freeze/MANIFEST.json` and compares its checksums with `data/parquet/`, or `hp freeze` also puts a copy beside the data | Sachin | Week 23 freeze | Open |
 | 29 | Until CT4-OP-2 and CT5-OP-1 close: Q is the mean item value, and the P5 feature is not written (`p5_available: false`) | Namrata | Week 4 | Open |
 | 30 | Bootstrap details: percentile interval with linear interpolation, a random stream per unit seeded from 20261102 and the `unit_id`, `label_reliable` strictly above or below τ. To be written into `prereg.md` | Zeeshan, Namrata | Week 8 (Z-2) | Open |
 | 31 | `headline_m` is 60 (every prefix) until EXP-9 locks it and defines the prefix subsets | Zeeshan, Namrata | Week 13 | Open |
+| 32 | The `analysis` job: input `kind`, `roster`, `tau_analysis_id`; result `analysis_id` and the manifest. A refused analysis puts the CT-5 code (`ANL_INPUT_INVALID`, `ANL_TAU_NOT_LOCKED`) in the job's `error`, next to the 11 API codes of CT-3. At most 100 findings are listed | Sachin, Namrata | Week 5 (handoff H10) | Open |
 
-The measurements behind items 5 to 10 are in [week2_smoke.md](../week2_smoke.md), those behind items 11 to 15 in [p5_scoring.md](../p5_scoring.md), those behind items 16 and 17 in [llmops_record.md](../llmops_record.md), those behind items 18 and 19 in [jobs_record.md](../jobs_record.md), those behind items 20 to 22 in [models_record.md](../models_record.md), those behind items 23 to 26 in [synthetic_record.md](../synthetic_record.md), and those behind items 27 to 31 in [analysis_record.md](../analysis_record.md). Gemma 3 is a real case of item 16.
+The measurements behind items 5 to 10 are in [week2_smoke.md](../week2_smoke.md), those behind items 11 to 15 in [p5_scoring.md](../p5_scoring.md), those behind items 16 and 17 in [llmops_record.md](../llmops_record.md), those behind items 18, 19 and 32 in [jobs_record.md](../jobs_record.md), those behind items 20 to 22 in [models_record.md](../models_record.md), those behind items 23 to 26 in [synthetic_record.md](../synthetic_record.md), and those behind items 27 to 31 in [analysis_record.md](../analysis_record.md). Gemma 3 is a real case of item 16.

@@ -1,7 +1,7 @@
 # Harness-Probe: What Has Been Implemented So Far
 
 **Last updated:** 2027-01-02
-**State this page describes:** `main` at `d44cd32` (after PR #7). `main` has not changed since the force push on 2026-12-27. It also lists the work that was merged as PRs #8, #9 and #10 but is no longer on `main`; see [Open issue 1](#1-prs-8-9-and-10-are-no-longer-on-main).
+**State this page describes:** `main` at `4179ebc` (after PR #11), plus Zeeshan's `analysis` job on the branch `zeeshan/r2-analysis-job`
 
 This is the shared progress page for the whole team. It says what is built, how it was checked, and what is still open. It is not a contract: if it disagrees with [Contracts](Contracts/), the contract is right. Each person keeps a detailed page in their own folder, such as [Zeeshan/IMPLEMENTED_SO_FAR.md](Zeeshan/IMPLEMENTED_SO_FAR.md).
 
@@ -13,30 +13,29 @@ The plan ([IMPLEMENTATION_MASTER_PLAN.md](Implementation/IMPLEMENTATION_MASTER_P
 
 Each task below counts as 1 when done, as a fraction when partly done, and as 0 when not started. Early drafts written by someone other than the owner count for a small part only. The plan does not size its tasks, so these numbers are an estimate.
 
-| Person | Own tasks in R0–R4 | Done on `main` now | % on `main` | After PRs #8–#10 are back on `main` |
-|---|---|---|---|---|
-| Zeeshan | 19 (+ handoff H12) | 8.8 | **46%** | 10.8 of 19 (**57%**), plus H12 done |
-| Sachin | 14 | 2.2 | **16%** | same |
-| Nikhil | 13 | 0.3 (early drafts by Sachin) | **2%** | same |
-| Namrata | 9 | 0 | **0%** | same |
-| Shared (`-A` tasks and gates) | 15 | 1 (R0-A1, repo layout) | **7%** | same |
-| **Whole team, R0–R4** | **70** | **12.3** | **about 18%** | **14.3 of 70, about 20%** |
-| **Whole project, R0–R7** (R0–R4 taken as about 70% of all the work) | — | — | **about 12%** | **about 14%** |
+| Person | Own tasks in R0–R4 | Done | % |
+|---|---|---|---|
+| Zeeshan | 19 (+ handoff H12, done) | 11 | **58%** |
+| Sachin | 14 | 2.2 | **16%** |
+| Nikhil | 13 | 0.3 (early drafts by Sachin) | **2%** |
+| Namrata | 9 | 0 | **0%** |
+| Shared (`-A` tasks and gates) | 15 | 1 (R0-A1, repo layout) | **7%** |
+| **Whole team, R0–R4** | **70** | **14.5** | **about 21%** |
+| **Whole project, R0–R7** (R0–R4 taken as about 70% of all the work) | — | — | **about 14%** |
 
 How the numbers are counted:
 
-- **Zeeshan on `main`:** R0-Z1 to R0-Z7 (7), R2-Z2 (1) and R2-Z1 (0.8, because the `analysis` and `bfcl_pilot` jobs are not wired yet).
-- **Zeeshan after the restore:** adds R0-Z8 (1) and R2-Z3 (1). H12 is a handoff, not a numbered task, so it is not counted.
+- **Zeeshan:** R0-Z1 to R0-Z8 (8), R2-Z1, R2-Z2 and R2-Z3 (3). R2-Z1 counts in full once the `analysis` job PR is merged; until then it is 0.8. H12 is a handoff, not a numbered task, so it is not counted.
 - **Sachin:** R0-S1 (0.8, no GPL ban yet), R0-S3 (1), R0-S5 (0.2, the client on `main` does not follow CT-3), and prototypes close to R2-S3 (0.1, the cache key does not follow the CTs) and R2-S5 (0.1).
 - **Nikhil:** Sachin's early versions of R2-N1 (0.1), R2-N2 (0.1) and R2-N5 (0.1). They were lowered on 2027-01-02 because the contract check below found that they use a different action format from CT-2 and have no loop rules. Nikhil owns these tasks and has to review or replace them.
 
-Zeeshan's own page uses effort-weighted units, so its numbers differ: 51% of R0–R4 and about 36% of the whole plan, both counting PRs #8–#10.
+Zeeshan's own page uses effort-weighted units, so its numbers differ: 52% of R0–R4 and about 37% of the whole plan.
 
 ## Overview
 
 | Person | Area | Plan tasks with code on `main` | Detailed page |
 |---|---|---|---|
-| Zeeshan | Python: `hp_inference`, `hp_llmops`, `hp_analysis` | R0-Z1 to R0-Z7, R2-Z1 (part), R2-Z2. Waiting to return to `main`: R0-Z8, H12, R2-Z3 | [Zeeshan/](Zeeshan/) |
+| Zeeshan | Python: `hp_inference`, `hp_llmops`, `hp_analysis` | R0-Z1 to R0-Z8, R2-Z1 to R2-Z3, H12 | [Zeeshan/](Zeeshan/) |
 | Sachin | Java: Maven, `hp-contracts`, `hp-engine`; early versions of `hp-mech` and `hp-worlds` | R0-S1 (part), R0-S3; first drafts of R0-S5 and of Nikhil's R2-N1, R2-N2, R2-N5. Three newer commits are on his branch only | Not yet in the repo |
 | Nikhil | Harness (`hp-mech`), worlds framework | None yet | — |
 | Namrata | Worlds content, probes, QA, Panel | None yet | — |
@@ -48,8 +47,8 @@ Zeeshan's own page uses effort-weighted units, so its numbers differ: 51% of R0�
 | Java on `main`: `mvn -B -ntp verify` with JDK 21 and Maven 3.9.11 | **Pass**: 34 tests, 0 failures, ArchUnit green |
 | Java on Sachin's branch at `3775b62` (2027-01-02) | **Pass**, including 13 `PythonInferenceClient` tests |
 | Java ↔ Python hash parity (CT1-T10): the Java `GoldenVectorsTest` reads the shared `contracts/fixtures/ct1/golden_vectors.json` | **Pass** |
-| Python on `main`: `pytest`, `ruff`, `mypy` | **Pass**: 209 passed, 20 skipped (the skipped tests need a real `llama-server`) |
-| Python with PRs #8–#10 (`zeeshan/team-status-update`) | **Pass**: 276 passed, 20 skipped |
+| Python on `main` with PRs #8–#10: `pytest`, `ruff`, `mypy` | **Pass**: 276 passed, 20 skipped (the skipped tests need a real `llama-server`) |
+| Python with the `analysis` job (`zeeshan/r2-analysis-job`, 2027-01-02) | **Pass**: 286 passed, 20 skipped |
 | Java client talking to the Python service | **Does not work on `main`**, see [Open issue 2](#2-the-java-client-on-main-cannot-talk-to-the-python-service) |
 
 There is no CI yet (`.github/workflows` does not exist). Every result above comes from running the checks by hand.
@@ -66,14 +65,14 @@ There is no CI yet (`.github/workflows` does not exist). Every result above come
 | R0-Z6 | Tested against a real `llama-server` (build `b13368`); `configs/llama_cpp.lock` proposed | Done, on `main`; the lock needs approval |
 | R0-Z7 | `/v1/score` for probe P5 | Built and tested, on `main`; the keep-or-cut decision needs the T1–T5 checks from the Master Specification |
 | R2-Z2 | `hp_llmops`: GGUF reader, SHA-256 check (`MODEL_HASH_MISMATCH`), system-role check, VRAM estimate, readiness smoke | Done, on `main`; VRAM numbers provisional until Week 6 |
-| R2-Z1 | Jobs API: `generate_batch`, `model_verify`, `model_smoke`, event stream | About 80%, on `main`; the `analysis` and `bfcl_pilot` jobs are not wired yet |
-| R0-Z8 | `configs/models.yaml`: 10 candidate models, 5 lineages, all Q4_K_M, SHA-256 from Hugging Face; checked against CT-1 §11.1 | Done. Merged as PR #8, **no longer on `main`** |
-| H12 (Z-4) | Synthetic CT-4 data: `contracts/fixtures/ct4/` with `schema.json`, a complete synthetic dataset, known answers and 23 invalid cases; record checks in `hp_analysis.records` | Done. Merged as PR #9, **no longer on `main`**; item metrics are placeholders until CT4-OP-2 |
-| R2-Z3 | Analysis skeleton: input checks, calibration (τ) and main analysis (Δ, intervals, labels), `units.parquet`, atomic `data/analysis/<analysis_id>/` with `analysis_manifest.json`; `python -m hp_analysis <config.json>`. All 72 units of the synthetic answers match | Done. Merged as PR #10, **no longer on `main`**; features provisional (CT4-OP-2, CT5-OP-1) |
+| R2-Z1 | Jobs API: `generate_batch`, `analysis`, `model_verify`, `model_smoke`, event stream | Done. The `analysis` job is on `zeeshan/r2-analysis-job`, the rest is on `main`. The optional `bfcl_pilot` job belongs to R4-Z3 |
+| R0-Z8 | `configs/models.yaml`: 10 candidate models, 5 lineages, all Q4_K_M, SHA-256 from Hugging Face; checked against CT-1 §11.1 | Done, on `main` |
+| H12 (Z-4) | Synthetic CT-4 data: `contracts/fixtures/ct4/` with `schema.json`, a complete synthetic dataset, known answers and 23 invalid cases; record checks in `hp_analysis.records` | Done, on `main`; item metrics are placeholders until CT4-OP-2 |
+| R2-Z3 | Analysis skeleton: input checks, calibration (τ) and main analysis (Δ, intervals, labels), `units.parquet`, atomic `data/analysis/<analysis_id>/` with `analysis_manifest.json`; `python -m hp_analysis <config.json>`. All 72 units of the synthetic answers match | Done, on `main`; features provisional (CT4-OP-2, CT5-OP-1) |
 
 **Not started yet:** R3-Z1 (Week-6 benchmark, needs R0-S6), R3-Z2, R3-Z3 (`power_sim.py`), R3-Z4 (pre-registration), R4-Z1 to R4-Z4.
 
-Details: [Zeeshan/IMPLEMENTED_SO_FAR.md](Zeeshan/IMPLEMENTED_SO_FAR.md). Open decisions: [Zeeshan/NEEDS_APPROVAL.md](Zeeshan/NEEDS_APPROVAL.md). Measurements: [week2_smoke.md](week2_smoke.md), [p5_scoring.md](p5_scoring.md), [llmops_record.md](llmops_record.md), [jobs_record.md](jobs_record.md); after the restore also [models_record.md](models_record.md), [synthetic_record.md](synthetic_record.md), [analysis_record.md](analysis_record.md).
+Details: [Zeeshan/IMPLEMENTED_SO_FAR.md](Zeeshan/IMPLEMENTED_SO_FAR.md). Open decisions: [Zeeshan/NEEDS_APPROVAL.md](Zeeshan/NEEDS_APPROVAL.md). Measurements: [week2_smoke.md](week2_smoke.md), [p5_scoring.md](p5_scoring.md), [llmops_record.md](llmops_record.md), [jobs_record.md](jobs_record.md), [models_record.md](models_record.md), [synthetic_record.md](synthetic_record.md), [analysis_record.md](analysis_record.md).
 
 ## Sachin: Java side
 
@@ -129,7 +128,7 @@ Each class was read and compared with the contract section it implements.
 5. `DEFAULT_SAMPLING` (`top_k=0`, `seed=0`, `max_tokens=512`) is used on the only live path. CT-3 §3.3 requires the values from `configs/sampling.yaml` and `seed = task_seed`.
 6. Minor: a test uses `INVALID_REQUEST`, which is not a CT-3 code (`BAD_REQUEST` is). Retrying on `IOException` is not in CT-3.
 
-This branch is based on the history from before the force push (see [Open issue 1](#1-prs-8-9-and-10-are-no-longer-on-main)), so it should be rebased onto the current `main` before a PR.
+This branch is based on the history from before the force push (see [Open issue 1](#1-branches-from-before-the-force-push)), so it should be rebased onto the current `main` before a PR.
 
 **Not built yet in Sachin's R0 list:** CI (R0-S2), `ScriptedInferenceStub` (R0-S4), a CT-3-compliant retry policy (R0-S5), `PythonServiceSupervisor` and `LlamaServerManager` (R0-S6). The progress report named in the PR #6 description (`docs/Sachin/PROGRESS_REPORT_FEATURE_SACHIN_PROJECT_SETUP.md`) is not in the repo.
 
@@ -139,14 +138,9 @@ No commits yet. Nikhil's R0 tasks are R0-N1 (`smoke_toy` world, needed for IC-0)
 
 ## Open issues
 
-### 1. PRs #8, #9 and #10 are no longer on `main`
+### 1. Branches from before the force push
 
-On 2026-12-25, PRs #8 (R0-Z8), #9 (H12) and #10 (R2-Z3) were merged, and `main` moved to `ad977c3`. On **2026-12-27 at 13:23 UTC**, a force push from the `CoDx-ZeesH` account reset `main` to `d44cd32`.
-
-- `d44cd32` has the same files as the PR #7 merge, but its history was rewritten. Every commit hash changed, starting from an early README commit.
-- This removed 30 files (5,407 lines) from `main`: `configs/models.yaml`, `contracts/fixtures/ct4/`, `hp_analysis` (records, synthetic data, effects, features, inputs, outputs, run), their tests and records, and the progress-page updates.
-- GitHub still shows the three PRs as merged.
-- Nothing is lost. The branch `zeeshan/team-status-update` (this page's branch) holds the three merges on top of the current `main`, so a PR from it to `main` restores everything without another force push.
+A force push on 2026-12-27 rewrote the history of `main` and dropped PRs #8, #9 and #10. PR #11 brought them back, so nothing is missing now. Branches made before that date still carry the old history. Rebase them onto the current `main` before opening a PR; this affects `feature/sachin-project-setup`. Please do not force-push `main` again.
 
 ### 2. The Java client on `main` cannot talk to the Python service
 
@@ -163,16 +157,21 @@ On 2026-12-25, PRs #8 (R0-Z8), #9 (H12) and #10 (R2-Z3) were merged, and `main` 
 
 Sachin's branch (up to `3775b62`) fixes every row of this table but is not on `main` yet. Six smaller points are still open; see [his branch section](#on-his-branch-only-commits-2789e9c-120263c-3775b62-2026-12-25-to-2026-12-30). The Java side can follow [`contracts/openapi/inference.yaml`](../contracts/openapi/inference.yaml), which is the CT-3 API description.
 
-### 3. For Java: shared CT-4 fixtures and the model registry (after the restore)
+### 3. For Java: shared CT-4 fixtures and the model registry
 
 - `contracts/fixtures/ct4/` holds `schema.json`, a synthetic dataset and `invalid_cases.json` for Java's export tests. The export manifest's field names are a proposal (item 25 in [Zeeshan/NEEDS_APPROVAL.md](Zeeshan/NEEDS_APPROVAL.md)).
 - `configs/models.yaml` holds 10 `candidate` entries. Java's config loader should accept `candidate` before the Week-9 roster lock (CT-1 §11.1).
 
-### 4. No reviews
+### 4. For Java: the `analysis` job and the freeze location
 
-PRs #1 to #10 were all merged without a second team member's review, although the plan requires one.
+- Java can now start an analysis with `POST /v1/jobs` and `type: analysis`: first `kind: calibration`, then `kind: main` with the `tau_analysis_id` of the calibration. See [jobs_record.md](jobs_record.md).
+- CT-3 §3.4 lets an analysis read only `data/parquet/`, but CT-4 §4.5 puts the freeze manifest in `data/freeze/MANIFEST.json`. The contracts do not say how an analysis learns that its data is frozen. Until that is agreed, every analysis started as a job records `dataset_frozen: false`, so its results cannot be reported. This must be settled before the Week-23 freeze (item 28 in [Zeeshan/NEEDS_APPROVAL.md](Zeeshan/NEEDS_APPROVAL.md)).
 
-### 5. Stacked PRs
+### 5. No reviews
+
+PRs #1 to #11 were all merged without a second team member's review, although the plan requires one.
+
+### 6. Stacked PRs
 
 PRs #3, #4 and #5 were merged into their base branches, not into `main`. PR #7 fixed this. In future, merge stacked PRs from the bottom up, or change a PR's base to `main` before merging it.
 
@@ -182,4 +181,4 @@ PRs #3, #4 and #5 were merged into their base branches, not into `main`. PR #7 f
 |---|---|---|
 | **IC-0**: `hp smoke` green on the mock and on the real server (end of Week 2) | R0-S6, R0-Z6, R0-N1 | Python side ready. Java side blocked on issue 2 and R0-S6. `smoke_toy` (R0-N1) not started |
 | **IC-1**: contracts frozen (W3), content ready (W4) | R1-A1 to R1-A4 | Not started |
-| **W6 Core Gate** | All R2 tasks | Python R2 work done once PRs #8–#10 are restored, except the `analysis` job wiring. R2-A1 (`ParquetRoundTripTest`) needs Sachin's R2-S4 |
+| **W6 Core Gate** | All R2 tasks | Python R2 work done once the `analysis` job PR is merged. R2-A1 (`ParquetRoundTripTest`) needs Sachin's R2-S4 |
