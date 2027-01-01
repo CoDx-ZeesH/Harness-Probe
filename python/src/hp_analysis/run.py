@@ -26,7 +26,8 @@ import pyarrow as pa
 
 from hp_analysis import effects, features
 from hp_analysis.inputs import CONTRACT_VERSION, AnalysisError, Dataset, load_dataset
-from hp_analysis.outputs import MANIFEST, OutputDir, atomic_analysis_dir, new_analysis_id, timestamp
+from hp_analysis.location import MANIFEST, new_analysis_id
+from hp_analysis.outputs import OutputDir, atomic_analysis_dir, timestamp
 from hp_analysis.records import load_schema
 
 CORE = ("w1_files", "w2_calendar", "w3_inventory", "w4_ledger")

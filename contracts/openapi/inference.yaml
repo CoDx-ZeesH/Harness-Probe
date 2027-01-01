@@ -8,9 +8,9 @@ info:
 
     - `/v1/score` is kept only if `P5ScoringTest` passes (R0-Z7). The decision is pending; if P5 is
       cut, the path is removed from this file.
-    - Jobs: `generate_batch`, `model_verify` and `model_smoke` are implemented. `analysis` and
-      `bfcl_pilot` are added with `hp_analysis` and `hp_bfcl`. One job runs at a time; job records
-      and events are kept in memory while the service runs.
+    - Jobs: `generate_batch`, `analysis`, `model_verify` and `model_smoke` are implemented.
+      `bfcl_pilot` is added with `hp_bfcl`. One job runs at a time; job records and events are kept
+      in memory while the service runs.
     - Prediction and BFCL endpoints are added when they are implemented.
     - The token is checked before the contract version, and both before the request itself.
     - A missing or malformed `request_id`, or an unknown request field, is `BAD_REQUEST`.
@@ -419,12 +419,14 @@ paths:
             schema:
               oneOf:
               - $ref: '#/components/schemas/GenerateBatchJob'
+              - $ref: '#/components/schemas/AnalysisJob'
               - $ref: '#/components/schemas/ModelVerifyJob'
               - $ref: '#/components/schemas/ModelSmokeJob'
               discriminator:
                 propertyName: type
                 mapping:
                   generate_batch: '#/components/schemas/GenerateBatchJob'
+                  analysis: '#/components/schemas/AnalysisJob'
                   model_verify: '#/components/schemas/ModelVerifyJob'
                   model_smoke: '#/components/schemas/ModelSmokeJob'
               title: Body
@@ -594,7 +596,7 @@ paths:
       summary: Result
       description: |-
         The result of a finished job. `BAD_REQUEST` while it is unfinished, and for a
-        `model_verify` or `model_smoke` job that failed or was cancelled: see its `error`.
+        job other than `generate_batch` that failed or was cancelled: see its `error`.
 
         `generate_batch` results come in pages of items, in submission order. A failed or cancelled
         batch reports the items attempted before it ended.
@@ -736,6 +738,74 @@ paths:
                 $ref: '#/components/schemas/ErrorEnvelope'
 components:
   schemas:
+    AnalysisErrorCode:
+      type: string
+      enum:
+      - ANL_INPUT_INVALID
+      - ANL_TAU_NOT_LOCKED
+    AnalysisId:
+      type: string
+      pattern: ^an-[0-9]{8}-[0-9]{6}-[0-9a-f]{6}$
+    AnalysisJob:
+      properties:
+        request_id:
+          $ref: '#/components/schemas/RequestId'
+        type:
+          type: string
+          const: analysis
+          title: Type
+        kind:
+          type: string
+          enum:
+          - calibration
+          - main
+          title: Kind
+          description: '`calibration` computes and locks the noise floor; `main` uses it.'
+        roster:
+          items:
+            $ref: '#/components/schemas/ModelId'
+          type: array
+          minItems: 1
+          title: Roster
+          description: The primary model IDs, each once. Python never reads `models.yaml`.
+        tau_analysis_id:
+          anyOf:
+          - $ref: '#/components/schemas/AnalysisId'
+          - type: 'null'
+          description: '`main` only: the calibration analysis that locked the noise floor, for the same
+            roster. Without it the job fails with `ANL_TAU_NOT_LOCKED`.'
+      additionalProperties: false
+      type: object
+      required:
+      - request_id
+      - type
+      - kind
+      - roster
+      title: AnalysisJob
+      description: |-
+        One `hp_analysis` run (CT-5 section 5.1). It reads `parquet/` and writes
+        `analysis/<analysis_id>/`, both in the service's data directory. The seed (20261102), the
+        bootstrap draws (10,000) and the headline m (60) are fixed and cannot be sent.
+    AnalysisResult:
+      properties:
+        type:
+          type: string
+          const: analysis
+          title: Type
+        analysis_id:
+          $ref: '#/components/schemas/AnalysisId'
+          description: Names the directory with the tables.
+        manifest:
+          additionalProperties: true
+          type: object
+          title: Manifest
+          description: The content of `analysis_manifest.json` (CT-5 section 5.1).
+      type: object
+      required:
+      - type
+      - analysis_id
+      - manifest
+      title: AnalysisResult
     AttachRequest:
       properties:
         model_sha256:
@@ -1274,6 +1344,22 @@ components:
       - code
       - message
       title: JobError
+    JobFailure:
+      properties:
+        code:
+          anyOf:
+          - $ref: '#/components/schemas/ErrorCode'
+          - $ref: '#/components/schemas/AnalysisErrorCode'
+          title: Code
+          description: An API code, or for an `analysis` job also an `ANL_*` code of CT-5.
+        message:
+          type: string
+          title: Message
+      type: object
+      required:
+      - code
+      - message
+      title: JobFailure
     JobProgress:
       properties:
         done:
@@ -1291,11 +1377,13 @@ components:
     JobResult:
       oneOf:
       - $ref: '#/components/schemas/GenerateBatchResult'
+      - $ref: '#/components/schemas/AnalysisResult'
       - $ref: '#/components/schemas/ModelVerifyResult'
       - $ref: '#/components/schemas/ModelSmokeResult'
       discriminator:
         propertyName: type
         mapping:
+          analysis: '#/components/schemas/AnalysisResult'
           generate_batch: '#/components/schemas/GenerateBatchResult'
           model_smoke: '#/components/schemas/ModelSmokeResult'
           model_verify: '#/components/schemas/ModelVerifyResult'
@@ -1350,7 +1438,7 @@ components:
           - type: 'null'
         error:
           anyOf:
-          - $ref: '#/components/schemas/JobError'
+          - $ref: '#/components/schemas/JobFailure'
           - type: 'null'
           description: Set only when `state` is `failed`.
       type: object
@@ -1387,6 +1475,7 @@ components:
       type: string
       enum:
       - generate_batch
+      - analysis
       - model_verify
       - model_smoke
     JsonSchemaConstraint:

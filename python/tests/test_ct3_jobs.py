@@ -53,8 +53,8 @@ def status(service: Service, job_id: str) -> Any:
     return response.json()
 
 
-def wait(service: Service, job_id: str, states: set[str] = FINISHED) -> Any:
-    deadline = time.monotonic() + 10
+def wait(service: Service, job_id: str, states: set[str] = FINISHED, timeout_s: float = 10) -> Any:
+    deadline = time.monotonic() + timeout_s
     while (current := status(service, job_id))["state"] not in states:
         assert time.monotonic() < deadline, current
         time.sleep(0.01)

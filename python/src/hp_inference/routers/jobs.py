@@ -99,7 +99,7 @@ async def result(
     limit: Annotated[int, Query(ge=1, le=1000, description="`generate_batch` only.")] = 100,
 ) -> JobResultResponse:
     """The result of a finished job. `BAD_REQUEST` while it is unfinished, and for a
-    `model_verify` or `model_smoke` job that failed or was cancelled: see its `error`.
+    job other than `generate_batch` that failed or was cancelled: see its `error`.
 
     `generate_batch` results come in pages of items, in submission order. A failed or cancelled
     batch reports the items attempted before it ended.
