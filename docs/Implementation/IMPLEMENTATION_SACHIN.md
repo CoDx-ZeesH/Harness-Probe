@@ -248,7 +248,7 @@ Each component lists: purpose · location · implementation steps in order · in
 3. Store the CT-3 §3.3 response (`text`, `finish_reason`, tokens, `timings`, `server_fingerprint`); never modify an entry; never cache `finish_reason = error`.
 4. On a hit, return the original reply; callers record `from_cache = true` and original tokens (CT-4 C4-D-2).
 5. `--no-cache`: skip lookup (whether to write is yours; record the choice).
-6. `/v1/score` caching: open (CT4-OP-3); do not cache until decided.
+6. `/v1/score` results are never cached (CT4-OP-3, decided 2027-01-02).
 7. Identical requests across probe families are made once (register §2); the cache is the mechanism Namrata relies on for P1 reusing P3 `schema_B`.
 
 **Edge cases.** Concurrent identical misses from two threads (Rec.: one request per identity in flight); replicate 0 and 1 never share entries.
@@ -291,7 +291,7 @@ Each component lists: purpose · location · implementation steps in order · in
 - Common flags `--dry-run`, `--no-cache`, `--data-dir` (Confirmed).
 - `--gpu-profile` in the spec names a runtime profile (CT-1 D-8). Rec.: keep the flag name, resolve it as a runtime-profile ID.
 - One controller process at a time: refuse to start if another `hp.jar` holds the data directory (Confirmed rule; mechanism Rec.: a lock file).
-- Exit codes per CT-5 §5.3, precedence 2, 4, 3, 5 (derived 7.8). Paused or cancelled exit code: open (CT5-OP-3), close by W6.
+- Exit codes per CT-5 §5.3, precedence 2, 4, 3, 5, 6 (derived 7.8). A paused or cancelled run exits with 6 (CT5-OP-3, decided 2027-01-02).
 
 **Tests.** `CT5-T16`. **Acceptance.** Each command returns the documented exit code class.
 
@@ -301,14 +301,14 @@ Each component lists: purpose · location · implementation steps in order · in
 
 **Steps**
 1. `hp validate`: every check in the CT-4 §4.5 table, all failures in one pass, never repair; completeness against experiment files (expected counts with and without P5; reuse subtracted).
-2. `hp merge`: checksums → one `comparability_key` per model → identical-row dedup or abort (`MRG_ROW_CONFLICT`) → `prompts_sha256` check → write to a new directory atomically. Refuse merging one model's shards from different `machine_id` values until the consistency method exists (CT4-OP-5, closes W8).
-3. `hp freeze`: only on a validated, complete merge; write `data/freeze/MANIFEST.json` with the CT-4 §4.5 fields; tag `data-freeze-v1`; set files read-only; reject EXP-0 rows (`REC_SMOKE_IN_COLLECTION`) and mock rows.
+2. `hp merge`: checksums → one `comparability_key` per model → identical-row dedup or abort (`MRG_ROW_CONFLICT`) → `prompts_sha256` check → write to a new directory atomically. Refuse merging one model's shards from different `machine_id` values unless a passing record exists in `data/consistency/` with the same `comparability_key` (CT-4 §4.5, decided 2027-01-02).
+3. `hp freeze`: only on a validated, complete merge; write `data/freeze/MANIFEST.json` with the CT-4 §4.5 fields and the field names of the export manifest (the analysis compares its checksums with `data/parquet/`); tag `data-freeze-v1`; set files read-only; reject EXP-0 rows (`REC_SMOKE_IN_COLLECTION`) and mock rows.
 
 **Tests.** `CT4-T11`, `T12`, `T13`, `T14`. **Acceptance.** Merge deterministic; sources untouched; writes after freeze fail.
 
 ### C14. Experiment Files (R3-S1) · Week 7
 
-**Purpose.** `configs/experiments/EXP-0..9.yaml` per CT-1 §10, including the gate registry and `depends_on` (closes CT-1 OD-7, CT5-OP-4).
+**Purpose.** `configs/experiments/EXP-0..9.yaml` per CT-1 §10, including the gate registry and `depends_on` of CT-1 §10.4 (CT-1 OD-7 and CT5-OP-4, decided 2027-01-02).
 
 **Steps.** Author from spec §15 and CT-1 §10.2; EXP-1 uses `task_subset: first_n_by_task_index, n: 30`; EXP-6 declares reuse of EXP-3 replicate 0; EXP-9 `kind: analysis`; gates G1 and IC gates named with parameters; review with Zeeshan.
 **Acceptance.** All files load; unknown gate or unsatisfied dependency stops `hp run` with `CFG_REFERENCE_UNRESOLVED`; `CT1-T04` green.
@@ -318,7 +318,7 @@ Each component lists: purpose · location · implementation steps in order · in
 **Purpose.** S4 external world (CT-2 §4.1). Reviewer: Zeeshan.
 
 **Steps**
-1. Author `configs/worlds/ood_smarthome.yaml` with the CT-2 §4.2 information (state schema, tools, error codes, templates with tiers, goals, protected records, gold trajectories). Template count and allocation for S4 depend on CT2-OP-3 (close by W4 with Zeeshan and Nikhil).
+1. Author `configs/worlds/ood_smarthome.yaml` with the CT-2 §4.2 information (state schema, tools, error codes, templates with tiers, goals, protected records, gold trajectories). 10 templates × 5 instances: 3 of tier 1, 4 of tier 2, 3 of tier 3, and 6 to 8 tools (CT2-OP-3, decided 2027-01-02).
 2. Implement against `SandboxEnv` (CT-2 §5.1): deterministic, in-memory; model mistakes return error observations, never exceptions (CT-2 §5.2); atomic tool calls (derived D3).
 3. 50 tasks, all `split = s4`, seeds per CT-1 §4.5 (`world_index = 5`).
 
@@ -420,7 +420,7 @@ Each component lists: purpose · location · implementation steps in order · in
 
 ## 9. Decisions and Open Items You Own or Track
 
-### 9.1 Derived rules to confirm by W3
+### 9.1 Derived rules to confirm by W3 (all confirmed 2027-01-02 by Zeeshan)
 
 | Rule | Contract |
 |---|---|
@@ -433,11 +433,13 @@ Each component lists: purpose · location · implementation steps in order · in
 | `lineage` and `param_b` in both exports | CT-4 6.6 |
 | Constraint kind and `supports_system_role` in the run manifest | CT-4 6.7 |
 | Run triggers, pause semantics, restart to `PAUSED` | CT-5 7.7 |
-| Failed gate keeps `COMPLETED`; exit precedence 2, 4, 3, 5 | CT-5 7.8 |
+| Failed gate keeps `COMPLETED`; exit precedence 2, 4, 3, 5, 6 | CT-5 7.8 |
 | Demo rows kept out of collected data | CT-5 7.9 |
 | Job-stream resume via `Last-Event-ID` | CT-5 7.10 |
 
-### 9.2 Open items
+### 9.2 Open items (all decided 2027-01-02 by Zeeshan)
+
+The decisions are in [DECISIONS.md](../DECISIONS.md). Also new for the launcher: every `llama-server` start uses the fixed arguments of CT-1 §12.4.
 
 | Item | Your role | Due |
 |---|---|---|

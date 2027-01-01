@@ -2,7 +2,7 @@
 
 **Project:** Harness-Probe (28_CS_4G_17) · **Baseline:** 1.0 · **Document date:** 18 December 2026
 **Contract:** CT-3 (Priority P1) · **Contract major version:** 1 (`X-HP-Contract: 1`) · **Depends on:** CT-1, CT-2
-**Document status:** Decisions C3-D-1 to C3-D-5 are **frozen**. Rules in §6 are **derived** and await owner confirmation. Items in §7 are **OPEN**.
+**Document status:** Decisions C3-D-1 to C3-D-5 are **frozen**. The derived rules in §6 were confirmed, and the items in §7 decided, on 2027-01-02.
 
 ---
 
@@ -18,7 +18,7 @@ This is the developer-facing contract for every HTTP exchange needed to run infe
 | **Nikhil** (`EpisodeRunner`, `hp-mech`) | §3.3 response fields and §6.1 error handling as seen by the loop |
 | **Authors of CT-4 and CT-5** | Reference these definitions, never redefine them |
 
-**Status labels:** *Frozen* (confirmed decision), *Derived* (follows from the Master Specification, `ARCHITECTURE.md`, CT-1 or CT-2 but not explicitly confirmed; §6), *Implementer-defined* (owner decides; the stated test proves it), *OPEN* (do not implement against it; §7).
+**Status labels:** *Frozen* (confirmed decision), *Derived* (follows from the Master Specification, `ARCHITECTURE.md`, CT-1 or CT-2; confirmed 2027-01-02; §6), *Implementer-defined* (owner decides; the stated test proves it), *OPEN* (no item has this status since 2027-01-02; §7).
 
 ---
 
@@ -32,7 +32,7 @@ This is the developer-facing contract for every HTTP exchange needed to run infe
 | C3-D-4 | Four error codes are added to the Master Specification's seven: `UNAUTHORIZED` (401), `CONTRACT_MISMATCH` (400), `NOT_FOUND` (404) and `INTERNAL_ERROR` (500). None is retried. | §3.1 |
 | C3-D-5 | Exact JSON schemas, optional fields and field order are defined in `inference.yaml` by the owners. This contract fixes the information, behaviour and tests. | §4 |
 
-**Closed items from other contracts (derived, §6):** CT2-OP-1 (`supports_system_role` reaches Java through the `model_verify` job result). CT-1 OD-5 is **not** closed here (§7).
+**Closed items from other contracts (derived, §6):** CT2-OP-1 (`supports_system_role` reaches Java through the `model_verify` job result). CT-1 OD-5 is closed in §7: no extra lock fields.
 
 ---
 
@@ -175,7 +175,7 @@ Verifies the running `llama-server` and returns its fingerprint (C3-D-1, C3-D-2)
 
 **Behaviour**
 
-1. Python polls `llama-server` readiness until it is ready or an attach timeout elapses. The timeout is configuration, not frozen (§7). On expiry it returns `SERVER_UNREACHABLE`.
+1. Python polls `llama-server` readiness until it is ready or an attach timeout elapses. The timeout is configuration: 60 s until the Week-6 benchmark (§7). On expiry it returns `SERVER_UNREACHABLE`.
 2. Python reads the properties of the running server (§3.5) and the model file's SHA-256.
 3. Python compares every expected item with what it reads. Any difference returns `ATTACH_MISMATCH`, and `details` lists each field that differs with its expected and actual value.
 4. On success Python computes `server_fingerprint` (C3-D-1) and returns it, with the verified facts.
@@ -230,7 +230,7 @@ Executes **one** model turn. Used synchronously by `EpisodeRunner` (CT-2 §8.3 s
 - `seed` is the episode's `task_seed` (CT-1 `seed_policy`), the same for every replicate.
 - `top_k = 0` is sent as `0`. Whether the locked build treats `0` as "disabled" is verified by the Week-2 smoke test (§7), as CT-1 §9 requires.
 - Decimal values are JSON numbers on the wire. Hashes over sampling use the CT-1 §7.3 canonical form, not the wire form (derived, §6.3).
-- A request with `max_tokens = null` is rejected with `BAD_REQUEST` (CT-1: no collection run starts until OD-4 closes).
+- A request with `max_tokens = null` is rejected with `BAD_REQUEST` (CT-1: no collection run starts until the Week-6 benchmark sets it).
 
 **Response (200)**
 
@@ -247,9 +247,9 @@ Executes **one** model turn. Used synchronously by `EpisodeRunner` (CT-2 §8.3 s
 
 **Behaviour**
 
-- `finish_reason = length` means the reply was cut at `max_tokens` (CT-2 R5 treats it as a parse failure).
+- `finish_reason = length` means the reply was cut, at `max_tokens` or because the slot context filled up (CT-2 R5 treats it as a parse failure).
 - `finish_reason = error` is a transient infrastructure condition: for example `llama-server` closed the stream before finishing. `text` may be partial and must not be parsed or scored. Java retries (C3-D-3).
-- The context limit is the slot's `ctx_per_slot`. A prompt whose token count exceeds it returns `CONTEXT_OVERFLOW` (422). How the count is obtained (tokenising before the call, or the upstream error) is implementer-defined and tested (§5, `CT3-T07`). Whether the limit applies to prompt tokens alone or to prompt plus `max_tokens` is OPEN (§7).
+- The context limit is the slot's `ctx_per_slot`. It counts prompt tokens only, not `max_tokens`. The largest accepted prompt is `ctx_per_slot − 1` tokens; a longer one returns `CONTEXT_OVERFLOW` (422) (CT3-OP-3, measured on `b13368`). How the count is obtained (tokenising before the call, or the upstream error) is implementer-defined and tested (§5, `CT3-T07`).
 - If no free slot exists, Python returns `BUSY` at once and never queues (derived, §6.4).
 - If the upstream call exceeds the timeout, Python closes the upstream connection so the generation stops and the slot is freed, and returns `TIMEOUT` (derived, §6.2).
 
@@ -311,6 +311,9 @@ No constraint applies. Scoring is always unconstrained.
 - Python tokenises `target_text` with the loaded model's tokenizer. Java sends text, not token IDs.
 - There is exactly one `logprob` per token. A missing value is an error (`INTERNAL_ERROR`), never `null` (P5 check T1).
 - The same error codes and retry rules apply as for generate.
+- **P5 requests run one at a time**, with no other request on the server, so that repeats are identical (ε = 0, CT3-OP-4). Java enforces this.
+- Results are not cached (CT-4 §4.3).
+- **Status (decided 2027-01-02): P5 is kept provisionally.** Checks T1, T3 and T5 are met (`docs/p5_scoring.md`). T2 and T4 have not been run, because their wording is not available. If either fails, P5 is cut before data collection starts.
 
 **Cut behaviour.** If `P5ScoringTest` fails, P5 is cut. The path is then removed from `inference.yaml` and not served. A request returns `NOT_FOUND`. `ProbeEngine` does not call it, and the quiz runs on P1 to P4 and P6. The keep-or-cut decision is made by the end of Week 2 (IC-0) and is recorded by the presence or absence of the path in `inference.yaml`. Reinstating it later requires a contract change (§4.3).
 
@@ -423,7 +426,7 @@ The BFCL pilot maps its `slice_id` to `bfcl_mt` (CT-1 §4). The bridge is not ne
 | Removing `/v1/score` or the BFCL endpoints (cut) | Compatible for removal of an optional feature, at the cut decision before data collection | Recorded in `inference.yaml` |
 | Reinstating `/v1/score` after data collection began | Breaking | Requires a contract change |
 
-After the Week-3 freeze, every change needs a written change request, review by a second team member and approval by Zeeshan (CT-1 §16.2).
+After the Week-3 freeze, every change needs a written change request, review by a second team member and approval by Zeeshan (CT-1 §16.2, which also covers the time when no teammate can review).
 
 ### 4.4 Sunset
 
@@ -440,8 +443,8 @@ There is one supported contract major version at any time. The two processes are
 | `CT3-T03 ConstraintExclusivityTest` | A request with both `json_schema` and `gbnf` returns 400. Each alone passes through unchanged. `none` sends no constraint | None |
 | `CT3-T04 GenerateContractTest` | Using a stub server: raw text unchanged, `finish_reason` values, token counts, fingerprint, `max_tokens = null` rejected, no retry in Python | `ScriptedInferenceStub` |
 | `CT3-T05 RetryPolicyTest` | Java retries only `BUSY`, `SERVER_UNREACHABLE`, `TIMEOUT` and `finish_reason = error`, at 1 s, 4 s and 16 s with the same `request_id`. It never retries the non-retryable codes. Exhaustion gives `FAILED_INFRA` and no episode row | Stub with injected faults |
-| `CT3-T06 AttachTest` | Matching server gives a fingerprint. Each mismatch (model hash, release tag, version string, each launch setting) gives `ATTACH_MISMATCH` listing the field. Same setup after restart gives the same fingerprint. Any changed setting gives a different one | Real `llama-server` (Week 2) |
-| `CT3-T07 ContextOverflowTest` | A prompt exceeding `ctx_per_slot` returns `CONTEXT_OVERFLOW`, never retried, and CT-2 scores it `context_overflow` | Real `llama-server` |
+| `CT3-T06 AttachTest` | Matching server gives a fingerprint. Each mismatch in a value the server reports (model, build number and commit, `slots`, `ctx_per_slot`) gives `ATTACH_MISMATCH` listing the field. `cache_type_k`, `cache_type_v`, `flash_attn` and `gpu_layers` are not reported, so they are accepted as declared and listed in `unverified_settings`. Same setup after restart gives the same fingerprint. Any changed setting gives a different one | Real `llama-server` (Week 2) |
+| `CT3-T07 ContextOverflowTest` | A prompt of `ctx_per_slot` tokens or more returns `CONTEXT_OVERFLOW`, never retried, and CT-2 scores it `context_overflow` | Real `llama-server` |
 | `CT3-T08 SlotsAndBusyTest` | Never more requests in flight than slots. A call with no free slot returns `BUSY` immediately | Real `llama-server` |
 | `CT3-T09 TimeoutAbortTest` | After `TIMEOUT` the upstream generation stops and the slot is free | Real `llama-server` |
 | `CT3-T10 JobsTest` | State transitions, events order and sequence, result paging, cancel (including no partial files for `analysis`), one analysis at a time | None |
@@ -454,9 +457,9 @@ CT-3 is accepted when every unblocked test passes on Ubuntu and Windows CI and e
 
 ---
 
-## 6. Derived Rules Awaiting Confirmation
+## 6. Derived Rules (confirmed 2027-01-02)
 
-The owner named confirms or corrects each before implementation.
+Zeeshan confirmed all of them as written, for every owner named.
 
 | ID | Rule | Basis | Confirms |
 |---|---|---|---|
@@ -471,17 +474,19 @@ The owner named confirms or corrects each before implementation.
 
 ---
 
-## 7. Open Items
+## 7. Open Items (decided 2027-01-02)
 
-| ID | Open item | Blocks | Owner (with) | Closed by |
+Decided by Zeeshan, for every owner, without a teammate's review. Reasons are in [DECISIONS.md](../DECISIONS.md).
+
+| ID | Open item | Blocks | Owner (with) | Decision (2027-01-02, Zeeshan) |
 |---|---|---|---|---|
-| CT3-OP-1 | Timeout values: generate default, attach readiness wait, job timeouts. Depends on `max_tokens` (CT-1 OD-4) | Integration | Zeeshan (Sachin) | Week-6 benchmark |
-| CT3-OP-2 | Which launch settings the locked build exposes for attach verification, and extra `llama_cpp.lock` fields (CT-1 OD-5) | Attach verification details | Zeeshan (Sachin) | Week-2 smoke test |
-| CT3-OP-3 | Whether the context limit counts prompt tokens only, or prompt plus `max_tokens` | `CT3-T07` | Zeeshan (Nikhil) | Week-2 smoke test |
-| CT3-OP-4 | Tolerance ε for P5 check T3 (repeats across slots) | `CT3-T12` | Zeeshan (Namrata) | Week-2 test |
-| CT3-OP-5 | Resuming a dropped SSE stream (replay from a sequence number, or restart) | Tab 5 robustness | Zeeshan (Sachin) | Implementation |
-| CT3-OP-6 | Where the verified `supports_system_role` and the per-model constraint kind (CT2-OP-2) are stored for later runs | Role folding, Decoding B data | Sachin (Nikhil, Zeeshan) | CT-4 |
-| CT3-OP-7 | Cross-machine inference-consistency validation (CT-1 OD-3). The fingerprint already differs across machines when settings differ | Functional pairing across machines | Zeeshan | Week-6 benchmark and CT-1 |
+| CT3-OP-1 | Timeout values: generate default, attach readiness wait, job timeouts. Depends on `max_tokens` (CT-1 OD-4) | Integration | Zeeshan (Sachin) | **Rule fixed, value in Week 6.** Generation: the larger of 120 s and twice the slowest full-length generation. Attach: the larger of 60 s and twice the slowest load. A batch item uses the generation timeout. `analysis` has none |
+| CT3-OP-2 | Which launch settings the locked build exposes for attach verification, and extra `llama_cpp.lock` fields (CT-1 OD-5) | Attach verification details | Zeeshan (Sachin) | **Decided.** Four settings are not reported and are accepted as declared (`CT3-T06`). No extra lock fields. Fixed launch arguments are in CT-1 §12.4 |
+| CT3-OP-3 | Whether the context limit counts prompt tokens only, or prompt plus `max_tokens` | `CT3-T07` | Zeeshan (Nikhil) | **Decided.** Prompt tokens only, at most `ctx_per_slot − 1` (§3.3) |
+| CT3-OP-4 | Tolerance ε for P5 check T3 (repeats across slots) | `CT3-T12` | Zeeshan (Namrata) | **Decided.** ε = 0, with P5 requests one at a time (§3.3) |
+| CT3-OP-5 | Resuming a dropped SSE stream (replay from a sequence number, or restart) | Tab 5 robustness | Zeeshan (Sachin) | **Decided.** Replay from `Last-Event-ID`, CT-5 derived 7.10 |
+| CT3-OP-6 | Where the verified `supports_system_role` and the per-model constraint kind (CT2-OP-2) are stored for later runs | Role folding, Decoding B data | Sachin (Nikhil, Zeeshan) | **Decided.** The run manifest, CT-4 derived 6.7 |
+| CT3-OP-7 | Cross-machine inference-consistency validation (CT-1 OD-3). The fingerprint already differs across machines when settings differ | Functional pairing across machines | Zeeshan | **Decided.** CT-4 §4.5 |
 
 None blocks the rest of this document.
 

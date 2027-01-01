@@ -57,7 +57,7 @@ Only **one** `hp.jar` controller process runs at a time (either the Web Control 
 | **Model Daemon** (`llama-server`) | C++ (`llama.cpp`) `127.0.0.1:8081` | Java (`LlamaServerManager`) | Single active GGUF model loaded onto the GPU; executes chat completions, enforces JSON Schema / GBNF decoding constraints, and performs token log-probability scoring. |
 
 ### 3.2 Engineering Ownership
-Changes to `contracts/`, `hp-mech`, and `hp-worlds` require peer review from a second team member.
+Changes to `contracts/`, `hp-mech`, and `hp-worlds` require peer review from a second team member. While no teammate can review, the rule in CT-1 §16.2 applies.
 
 | Workstream | Owner | Owned Modules & Subsystems | Peer Review Role |
 | :--- | :--- | :--- | :--- |
@@ -365,6 +365,6 @@ flowchart TD
 
 ## 12. Remaining Open Issues
 
-None at the architecture level. Interface-level open items are tracked in the open-items sections of CT-1 to CT-5 and scheduled in `IMPLEMENTATION_MASTER_PLAN.md` §9.
+None at the architecture level. The interface-level open items were decided on 2027-01-02 ([DECISIONS.md](../DECISIONS.md)). They are tracked in the open-items sections of CT-1 to CT-5 and scheduled in `IMPLEMENTATION_MASTER_PLAN.md` §9.
 
 **Precedence.** Where this document and the data contracts differ, the contracts win (`DATA_CONTRACT_REGISTER.md` §1, CT-1 §16.4). The loop rules in the execution flow diagram are defined exactly by CT-2 §8 (step limit checked after every model call).

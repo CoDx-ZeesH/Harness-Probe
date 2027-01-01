@@ -1,6 +1,6 @@
 # Synthetic Data Record (H12, Implementation plan Z-4)
 
-**Date:** 2026-12-24. **Built by:** Zeeshan. **Status:** built and tested. Item metrics and the feature aggregation are placeholders until the item scoring definitions exist (CT4-OP-2).
+**Date:** 2026-12-24. **Built by:** Zeeshan. **Status:** built and tested. Since 2027-01-02 the metric names and the feature formula follow the item definitions in CT-4 §4.1.
 
 Python analysis needs Parquet data before any real experiment runs. This task builds a generator that writes CT-4-exact files with effects planted in them, plus a file of known answers. The analysis skeleton (R2-Z3) is tested against those answers. Sachin's real exports (handoff H12) must pass the same checks.
 
@@ -53,7 +53,8 @@ Every value is computed by direct counting over the written rows, independently 
 - **Effects and labels:** `s_a`, `s_b`, `delta`, `w`, `sign`, and the regret of choosing A and of choosing B (CT-5 §5.1).
 - **Reliable labels:** `label_reliable_expected` is set only where the answer does not depend on how the bootstrap is drawn. It is `true` when Δ is more than 2.6 standard errors from τ, `false` when it is within 1.3, and otherwise null. In the default data 59 units are `true` and 13 are null.
 - **Interaction:** `interactions` holds the CT-5 derived rule 7.1 values.
-- **Features:** `features_provisional` holds the unit features with Q as the mean item value. The Q definition is open (CT4-OP-2).
+- **Features:** `features` holds the unit features, with Q as the mean item value (CT-4 §4.1). P5 values are mean log-probabilities per token.
+- **Not imitated:** in real data P1 to P4 share one reply for the same prefix and configuration. Here each family has its own outcomes and token counts.
 
 All rates and differences are one division of integer counts, so the expected values are exact. A first version subtracted two rates, and τ came out as 0.050000000000000044.
 
@@ -70,7 +71,7 @@ All rates and differences are one division of integer counts, so the expected va
 | Probe row with an S4 world | `REC_S4_PROBE` |
 | Derived row with tokens, a wrong source or no source row | `REC_REFERENCE_MISSING` |
 | Mock rows; more than one `comparability_key`, `param_b` or `prompts_sha256` | `REC_MOCK_IN_COLLECTION`, `CMP_KEY_MISMATCH`, `REC_PARAM_B_CONFLICT`, `CMP_PROMPT_MISMATCH` |
-| Unexpected column; wrong logical type; timestamp not UTC or not whole milliseconds | `ANL_INPUT_INVALID`, because CT-4 has no code for these (open item 23) |
+| Unexpected column; wrong logical type; timestamp not UTC or not whole milliseconds | `ANL_INPUT_INVALID`, because CT-4 has no code for these (decided 2027-01-02: no new code) |
 
 The checks that need configuration files stay in Java's `hp validate`: non-collectable profiles, completeness and reuse eligibility.
 
@@ -87,11 +88,11 @@ The checks that need configuration files stay in Java's `hp validate`: non-colle
 
 Breaking one checker rule on purpose made the matching test fail.
 
-## Choices to confirm
+## Choices (accepted 2027-01-02)
 
 These are items 23 to 26 in [Zeeshan/NEEDS_APPROVAL.md](Zeeshan/NEEDS_APPROVAL.md):
 
 - **Item 23:** no CT-4 code exists for an unexpected column or a wrong type.
 - **Item 24:** a timestamp is accepted at any precision as long as it is UTC and its values are whole milliseconds.
-- **Item 25:** the manifest field names are a proposal for Sachin's export.
+- **Item 25:** the manifest field names are also used by the freeze manifest. Sachin's export must use them.
 - **Item 26:** P90 uses linear interpolation. This belongs in `prereg.md` (Z-2).

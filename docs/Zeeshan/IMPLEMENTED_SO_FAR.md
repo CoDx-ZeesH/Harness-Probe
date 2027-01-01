@@ -2,9 +2,9 @@
 
 **Last updated:** 2027-01-02
 
-**Covers:** the repository structure, tasks R0-Z1 to R0-Z8 (the Python foundation, the real-server test, P5 scoring and the candidate models), R2-Z2 (model checks), R2-Z1 (background jobs), H12 (synthetic data) and R2-Z3 (analysis skeleton)
+**Covers:** the repository structure, tasks R0-Z1 to R0-Z8 (the Python foundation, the real-server test, P5 scoring and the candidate models), R2-Z2 (model checks), R2-Z1 (background jobs), H12 (synthetic data), R2-Z3 (analysis skeleton), R3-Z2 (consistency method) and the decisions of 2027-01-02
 
-**Where the code is:** everything is on `main` except the `analysis` job, which is on `zeeshan/r2-analysis-job`. A force push on 2026-12-27 dropped PRs #8 to #10 from `main`, and PR #11 brought them back. None of the PRs had a second reviewer. The shared team page is [../IMPLEMENTED_SO_FAR.md](../IMPLEMENTED_SO_FAR.md).
+**Where the code is:** everything is on `main` except the `analysis` job (`zeeshan/r2-analysis-job`, PR #12) and the decisions with their code changes (`zeeshan/decisions`). A force push on 2026-12-27 dropped PRs #8 to #10 from `main`, and PR #11 brought them back. None of the PRs had a second reviewer. The shared team page is [../IMPLEMENTED_SO_FAR.md](../IMPLEMENTED_SO_FAR.md).
 
 This page explains the work in simple language. It is not a contract. If it disagrees with a file in [Contracts](../Contracts/), the contract is right.
 
@@ -26,25 +26,27 @@ Java is the boss. It never talks to the model directly. It asks the Python servi
 |---|---|---|
 | Repository structure | Folders, Maven files and placeholder config files | Done, on `main` |
 | R0-Z1 | Python project setup | Done, on `main` |
-| R0-Z2 | Shared names, IDs and hashes | Done, on `main`; some details need Sachin's agreement |
+| R0-Z2 | Shared names, IDs and hashes | Done, on `main`; the small details were accepted on 2027-01-02 |
 | R0-Z4 | Fake `llama-server` for tests | Done, on `main` |
 | R0-Z3 | The Python service | Done, on `main`; improved in R0-Z6 |
 | R0-Z5 | API description file for Java | Done, on `main` |
-| R0-Z6 | Test with a real `llama-server` | On `main`; decisions need approval |
-| R0-Z7 | `/v1/score` for probe P5 | On `main`; keep-or-cut decision open |
+| R0-Z6 | Test with a real `llama-server` | On `main`; decisions taken on 2027-01-02 |
+| R0-Z7 | `/v1/score` for probe P5 | On `main`; P5 kept provisionally, two checks not run |
 | R2-Z2 | `hp_llmops`: model checks | On `main`; VRAM numbers provisional until Week 6 |
 | R2-Z1 | Background jobs | Done: `generate_batch`, `model_verify` and `model_smoke` on `main`; `analysis` on its own branch |
-| R0-Z8 | Candidate models | On `main`: 10 models in `configs/models.yaml` |
+| R0-Z8 | Candidate models | On `main` with 10 models; now 8, a provisional 6 + 2 roster |
 | H12 | Synthetic data | On `main`: CT-4-exact Parquet, known answers and record checks |
-| R2-Z3 | Analysis skeleton | τ, Δ, labels, `units.parquet` and the analysis manifest; on `main` |
+| R2-Z3 | Analysis skeleton | τ, Δ, labels, `units.parquet` and the analysis manifest; on `main`. The P5 feature and the freeze check are on `zeeshan/decisions` |
+| R3-Z2 | How to compare two machines | Method and record format written |
+| Decisions | Every open decision of the project | Taken on 2027-01-02, see section 13 |
 
-All 286 normal tests pass on a Windows computer without a GPU (on the `analysis` job branch). Another 20 tests run against a real `llama-server` with a small model, and they pass too. They are skipped unless you ask for them.
+All 290 normal tests pass on a Windows computer without a GPU (on the `zeeshan/decisions` branch). Another 20 tests run against a real `llama-server` with a small model. They are skipped unless you ask for them, and were last run on 2026-12-21.
 
-The list of things that still need a teammate's agreement is in [NEEDS_APPROVAL.md](NEEDS_APPROVAL.md).
+Every decision, and what still needs a measurement, is in [DECISIONS.md](../DECISIONS.md).
 
 ## Progress tracker
 
-**Last updated:** 2027-01-02, after the `analysis` job (R2-Z1)
+**Last updated:** 2027-01-02, after the decisions
 
 This compares the work done with every task the [master plan](../Implementation/IMPLEMENTATION_MASTER_PLAN.md) gives Zeeshan. It is updated after each task.
 
@@ -57,35 +59,35 @@ This compares the work done with every task the [master plan](../Implementation/
 | R0-Z3 | `hp_inference` core | 3 | ✅ Merged | 3 |
 | R0-Z4 | `MockLlamaServer` | 1 | ✅ Merged | 1 |
 | R0-Z5 | OpenAPI v0 and drift check | 1 | ✅ Merged | 1 |
-| R0-Z6 | Week-2 smoke on a real `llama-server` | 2 | ✅ Merged; the version lock still needs approval | 2 |
-| R0-Z7 | `/v1/score` and `P5ScoringTest` | 2 | ✅ Merged; keep-or-cut waits for T1–T5 | 2 |
+| R0-Z6 | Week-2 smoke on a real `llama-server` | 2 | ✅ Merged; version lock accepted | 2 |
+| R0-Z7 | `/v1/score` and `P5ScoringTest` | 2 | ✅ Merged; P5 kept provisionally, T2 and T4 not run | 2 |
 | R0-Z8 | Candidate `models.yaml` | 0.5 | ✅ Merged | 0.5 |
 | R2-Z1 | Jobs API | 3 | 🟡 Built; the `analysis` job PR is not merged yet. `bfcl_pilot` is part of R4-Z3 | 3 |
 | R2-Z2 | `hp_llmops` | 2 | ✅ Merged | 2 |
 | H12 (Z-4) | Synthetic CT-4 data and known answers | 2 | ✅ Merged | 2 |
-| R2-Z3 | Analysis skeleton on synthetic data | 5 | ✅ Merged; features provisional | 5 |
+| R2-Z3 | Analysis skeleton on synthetic data | 5 | ✅ Merged; features final on `zeeshan/decisions` | 5 |
 | R3-Z1 | Week-6 benchmark | 3 | ⬜ Not started | 0 |
-| R3-Z2 | Cross-machine consistency method | 1.5 | ⬜ Not started | 0 |
+| R3-Z2 | Cross-machine consistency method | 1.5 | 🟡 Method and record format written; not used yet | 1 |
 | R3-Z3 | `power_sim.py` | 2 | ⬜ Not started | 0 |
 | R3-Z4 | `docs/prereg.md` | 2 | ⬜ Not started | 0 |
 | R4-Z1 | Roster lock and lineage | 1 | ⬜ Not started | 0 |
 | R4-Z2 | `OodHospitalEnv` | 2 | ⬜ Not started | 0 |
 | R4-Z3 | Optional BFCL bridge and pilot | 2 | ⬜ Not started | 0 |
 | R4-Z4 | Full analysis, predictors and serving endpoints | 10 | ⬜ Not started | 0 |
-| **Total** | | **47** | | **24.5** |
+| **Total** | | **47** | | **25.5** |
 
 ### Overall
 
 | Method | Result |
 |---|---|
-| Task count (including H12) | 12 of 20 tasks, **60%** |
-| Effort-weighted, R0 to R4 | 24.5 of 47 units, about **52%** |
-| Effort-weighted, whole plan: adds about 20 units for shared and later work (R0-A2, R1-A1/A2, R2-A1, R4-A1 to A3, R5 monitoring analyses, R6 final statistics and predictor artifact) | 24.5 of about 67 units, about **37%** |
+| Task count (including H12) | 12.7 of 20 tasks, **about 63%** |
+| Effort-weighted, R0 to R4 | 25.5 of 47 units, about **54%** |
+| Effort-weighted, whole plan: adds about 20 units for shared and later work (R0-A2, R1-A1/A2, R2-A1, R4-A1 to A3, R5 monitoring analyses, R6 final statistics and predictor artifact) | 25.5 of about 67 units, about **38%** |
 
 ### How to read it
 
 - The effort units are an estimate, not part of the plan. The plan does not size its tasks.
-- "Built" is not the same as approved. PRs #1 to #11 are merged but had no second reviewer, and the open decisions are in [NEEDS_APPROVAL.md](NEEDS_APPROVAL.md). A task can lose units if a review asks for changes.
+- "Built" is not the same as approved. PRs #1 to #11 are merged but had no second reviewer, and the decisions of 2027-01-02 were not reviewed either. A task can lose units if a review asks for changes.
 - Shared gates (IC-0, the W3 contract freeze, IC-1 to IC-3) are not counted. They also depend on other team members.
 - The service side is mostly done. The analysis side, the larger half, has its test data (H12) and its skeleton (R2-Z3); the full analysis (R4-Z4) is the biggest task left.
 
@@ -141,7 +143,7 @@ This compares the work done with every task the [master plan](../Implementation/
 
 **What:** an answer sheet of example inputs and their correct hashes. Java and Python must both get these answers.
 
-**How:** the canonical text was written by hand instead of being copied from the program's output, so the file really checks the code. Every example is marked `provisional` until Sachin agrees.
+**How:** the canonical text was written by hand instead of being copied from the program's output, so the file really checks the code. Every example was accepted on 2027-01-02, and both the Java and the Python tests pass on them.
 
 **File:** [golden_vectors.json](../../contracts/fixtures/ct1/golden_vectors.json)
 
@@ -296,7 +298,7 @@ Python checks that every token has exactly one number. If one is missing, it ret
 - When two requests run together, the numbers can differ slightly.
 - A character split over several tokens, such as some emoji, cannot be scored with this build.
 
-**Still open:** P5 is kept only if five checks (T1 to T5) from the Master Specification pass. That document is not in the repository, so the keep-or-cut decision waits for its exact wording.
+**Not finished:** P5 is kept only if five checks (T1 to T5) from the Master Specification pass. T1, T3 and T5 are met. T2 and T4 have not been run, because our copy of that document stops before it describes them. P5 is kept for now and is cut before data collection if one of them fails.
 
 **Files:** [p5_scoring.md](../p5_scoring.md), [test_ct3_score.py](../../python/tests/test_ct3_score.py)
 
@@ -353,7 +355,7 @@ Python checks that every token has exactly one number. If one is missing, it ret
 **How the `analysis` job works:**
 
 1. Java sends the kind of analysis and the list of models. First comes a `calibration`, which fixes the noise floor τ. Then comes a `main` analysis, which names that calibration.
-2. The service starts the statistics as a **separate program**, so a long calculation never slows down the service itself. It reads only `data/parquet/` and writes to `data/analysis/<analysis_id>/`.
+2. The service starts the statistics as a **separate program**, so a long calculation never slows down the service itself. It reads `data/parquet/` and the freeze file, and writes to `data/analysis/<analysis_id>/`.
 3. If the data has a problem, the job fails with the reason (`ANL_INPUT_INVALID` or `ANL_TAU_NOT_LOCKED`), and the log lines list what was wrong, up to 100 problems.
 4. If Java cancels, the program is stopped and everything it wrote is removed, even if it had just finished. Stopping the service does the same.
 
@@ -364,6 +366,8 @@ The random seed, the 10,000 resamples and m = 60 are fixed, so Java cannot chang
 **Files:** [jobs_record.md](../jobs_record.md), [jobs.py](../../python/src/hp_inference/jobs.py), [test_ct3_jobs.py](../../python/tests/test_ct3_jobs.py), [test_ct3_analysis_job.py](../../python/tests/test_ct3_analysis_job.py)
 
 ## 10. Candidate models (R0-Z8)
+
+**Changed on 2027-01-02:** the four models that think before answering were removed, and SmolLM2 1.7 B and Qwen2.5 1.5 B were added. The list now has 8 models, a provisional 6 main + 2 reserve. The text below describes the first list.
 
 **What:** the list of models the project might test, in [configs/models.yaml](../../configs/models.yaml). Each entry has exactly the six fields CT-1 §11.1 allows: name, role, file name, SHA-256 fingerprint, family (lineage) and size in billions of parameters. All ten have the role `candidate`. The Week-6 benchmark narrows them, and in Week 9 the final 6 main and 2 reserve models are locked.
 
@@ -380,9 +384,7 @@ The random seed, the 10,000 resamples and m = 60 are fixed, so Java cannot chang
 - **A bug, now fixed:** SmolLM3's template uses a Hugging Face tag (`{% generation %}`) that the system-role check could not read.
 - **Gemma 3** joins the system text to the first user message by itself.
 - **Four models "think" before answering** by default, and the contract has no way to turn that off yet.
-- **SmolLM3 puts today's date into every prompt.**
-
-The last three are open questions 16, 20 and 21 in [NEEDS_APPROVAL.md](NEEDS_APPROVAL.md).
+- **SmolLM3 puts today's date into every prompt.** So do both Llama 3.2 models. The first check missed that; it was found and fixed on 2027-01-02 (section 13).
 
 **Files:** [models_record.md](../models_record.md), [models.yaml](../../configs/models.yaml), [test_ct1_model_registry.py](../../python/tests/test_ct1_model_registry.py)
 
@@ -400,7 +402,7 @@ The last three are open questions 16, 20 and 21 in [NEEDS_APPROVAL.md](NEEDS_APP
 
 **Why it matters:** R2-Z3, the analysis skeleton, will be tested against these known answers. Sachin's real exports must pass the same checker (handoff H12, Week 6).
 
-**Not final:** the probe scores and how they combine into features wait for Namrata's item definitions (CT4-OP-2). Open questions 23 to 26 are in [NEEDS_APPROVAL.md](NEEDS_APPROVAL.md).
+**Since 2027-01-02** the metric names and the feature formula follow the item definitions in CT-4 §4.1.
 
 **Files:** [synthetic_record.md](../synthetic_record.md), [test_ct4_synthetic.py](../../python/tests/test_ct4_synthetic.py)
 
@@ -418,9 +420,29 @@ The last three are open questions 16, 20 and 21 in [NEEDS_APPROVAL.md](NEEDS_APP
 
 **Result on the synthetic data:** all 72 units match the known answers exactly.
 
-**Not final:** the probe feature formula (Q as a plain average) waits for Namrata's item definitions, and the P5 feature waits for its name. The analysis can be started as a job (section 9). Open questions 27 to 31 are in [NEEDS_APPROVAL.md](NEEDS_APPROVAL.md).
+**Added on 2027-01-02:** the P5 feature, the freeze check and the shared-request count (section 13). The analysis can be started as a job (section 9).
 
 **Files:** [analysis_record.md](../analysis_record.md), [run.py](../../python/src/hp_analysis/run.py), [test_ct5_analysis.py](../../python/tests/test_ct5_analysis.py)
+
+## 13. All open decisions, and the code they needed (2027-01-02)
+
+**What:** the contracts and plans had a list of open questions, many of them owned by Sachin, Nikhil or Namrata. Zeeshan decided all of them. [DECISIONS.md](../DECISIONS.md) gives each decision with its reason, and every contract and plan that mentioned an open question now states the answer.
+
+**What was measured first:** two questions could be tested on the laptop with the real `llama-server`.
+
+- **Llama 3.2 wrote today's date into every prompt.** The same question would have given a different prompt each day, so results from different days could not be compared. One extra start-up argument now fixes the date.
+- **Models that think before answering cannot be used.** With thinking on, only one side of the Decoding comparison thinks, which is unfair. With thinking off, the server rejects every request that has a JSON schema.
+
+**What changed in the code:**
+
+1. **Frozen data:** the analysis now reads `data/freeze/MANIFEST.json` and compares its fingerprints with the data files. Before this, a job could never see that its data was frozen, so no result could have been reported.
+2. **P5 feature:** `f_p5_logprob_gap` is now computed. It is empty if P5 is cut.
+3. **Probe cost:** probes P1 to P4 ask the model the same question for the same situation. That cost is now counted once, as CT-4 requires.
+4. **Model list:** four models removed, two added.
+
+**What is still missing:** values that need the Week-6 benchmark (`max_tokens`, time limits, GPU memory, the final models), and part of the Master Specification. The probe scoring rules were written without its §11 and must be compared with it.
+
+**Files:** [DECISIONS.md](../DECISIONS.md), [models_record.md](../models_record.md), [inputs.py](../../python/src/hp_analysis/inputs.py), [features.py](../../python/src/hp_analysis/features.py)
 
 ## How to check it yourself
 
@@ -449,18 +471,15 @@ A config needs at least `kind` (`calibration` or `main`), `roster`, `dataset_loc
 
 | Item | What is needed |
 |---|---|
-| The `llama.cpp` version and how it is started | Team approval, and the P5 keep-or-cut decision |
-| Whether P5 stays in the project | The five P5 checks from the Master Specification |
-| Starting `llama-server` from Java | Sachin's launcher. In R0-Z6 it was started without Java |
-| Small hashing details, such as how to handle decimals with more than six digits | Sachin's agreement, and matching Java results |
-| The 120 s and 60 s time limits | The Week-6 benchmark |
+| `max_tokens`, the 120 s and 60 s time limits, GPU memory overhead, `json_schema` or GBNF per model | The Week-6 benchmark. The rules for choosing them are fixed |
+| The final 6 + 2 models | The Week-6 benchmark and Gate G1. A provisional roster is in CT-1 §11.1 |
+| Whether P5 stays in the project | Checks T2 and T4 from the Master Specification §11 |
+| The probe scoring rules | A comparison with Master Specification §11 |
+| Starting `llama-server` from Java | The Java launcher, with the fixed arguments of CT-1 §12.4 |
 | GPU memory in `status` | Not measured yet, so it is always empty |
 | Running on Ubuntu | Not tested yet |
-| The candidate model list, and whether to keep the four models that think by default | Team review; the Week-6 benchmark (items 20 to 22) |
-| Probe item scores, how they combine into features, and the P5 feature's name | Namrata's item definitions (CT4-OP-2, CT5-OP-1) |
-| The analysis configuration, how τ is locked, and the bootstrap details | Sachin and Namrata; `prereg.md` by Week 8 (items 26 to 31) |
-| How an analysis knows its data is frozen. CT-4 puts the freeze file in `data/freeze/`, the analysis may read only `data/parquet/`, and the code looks for it beside the data | Sachin's agreement, before Week 23 (item 28) |
-| The shared CT-4 fixtures matching Sachin's real exports | Handoff H12 in Week 6 (items 23 to 25) |
+| The shared CT-4 fixtures matching real Java exports | Handoff H12 in Week 6 |
+| `prereg.md` | To be written by Week 8 from the accepted statistics choices |
 
 ## What has not been started
 

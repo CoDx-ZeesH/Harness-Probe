@@ -170,7 +170,7 @@ contracts/fixtures/ct2/                    golden malformed cases (Rec. location
 **Steps (CT-5 §5.2)**
 1. Choose an unseen GGUF; Sachin starts `llama-server` with the demo profile (`laptop_6gb`); run `model_verify`.
 2. `ProbeEngine` runs a seeded 20-prefix World 1 subset: 7 early, 8 middle, 5 completion.
-3. Per mechanism: send item rows to `/v1/features/unit`, then features and `probe_tokens` to `/v1/predict` with the chosen artifact (CT5-OP-6).
+3. Per mechanism: send item rows to `/v1/features/unit`, then features and `probe_tokens` to `/v1/predict` with the artifact chosen by CT-5 §5.2 (CT5-OP-6, decided 2027-01-02).
 4. Show the recommended switch per mechanism, predicted value and ρ.
 5. Demo rows are not collected data: stored apart (Rec.: `data/demo/` via Sachin's storage), never in `data/parquet/` or `data/freeze/` (CT-5 derived 7.9).
 
@@ -183,7 +183,7 @@ contracts/fixtures/ct2/                    golden malformed cases (Rec. location
 #### B1. Probe Item Definitions (R0-M2, R1-M1) · Draft W2, final W4
 
 **Deliver, per family P1–P6 (CT-4 §4.1):** the prompt situation built from the prefix; configurations compared (CT-1 §5); the item scoring equation, `metric_name` values, value range with higher always better; P5 value definition; P6 synthetic broken call (deterministic from task and prefix); which family owns a reused request (P1 `schema_B` from P3 fixed by register §2).
-**With.** Zeeshan (aggregation into Q and features). Closes CT4-OP-2 (B7), CT5-OP-1.
+**With.** Zeeshan (aggregation into Q and features). **Decided 2027-01-02 by Zeeshan:** the definitions are in CT-4 §4.1 (CT4-OP-2, B7, CT5-OP-1). They are provisional until compared with Master Specification §11.
 **Acceptance.** Reviewed by Zeeshan; frozen at IC-1.
 
 #### B2. `PrefixExtractor` (R2-M1) · Weeks 4–5
@@ -191,7 +191,7 @@ contracts/fixtures/ct2/                    golden malformed cases (Rec. location
 **Steps**
 1. Read probe-split tasks of each core world (Nikhil's `TaskGenerator`); never S4.
 2. One prefix per probe task (`prefix_id` ends `p00`, CT-4 derived 6.1); 20 `early` (step 0), 25 `middle` (after ≥ 1 tool call), 15 `completion` (final answer expected).
-3. Assignment (Rec.): tasks with ≥ 3 gold steps provide the 25 `middle` prefixes; the others are split 20/15 by a seeded order; the `middle` position chosen by a seeded rule among valid positions. Record the rule in the item definitions.
+3. Assignment: the rule in CT-4 §4.1, "Choosing prefixes" (decided 2027-01-02).
 4. History for a prefix: user message(s) plus gold steps up to the position, each gold call as Nikhil's canonical action text with its tool observation (N-2).
 
 **Tests.** `CT4-T16`. **Acceptance.** Deterministic; same prefixes on every machine.
@@ -303,6 +303,8 @@ contracts/fixtures/ct2/                    golden malformed cases (Rec. location
 ---
 
 ## 10. Decisions and Open Items You Own or Track
+
+Decided on 2027-01-02 by Zeeshan, except the query API method list and the QA sample seed, which are left to the implementation. See [DECISIONS.md](../DECISIONS.md).
 
 | Item | Role | Due |
 |---|---|---|

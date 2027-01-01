@@ -1,6 +1,6 @@
 # Week-2 Smoke Record: Real `llama-server` (R0-Z6)
 
-**Date:** 2026-12-21. **Run by:** Zeeshan. **Status:** measured, waiting for team approval.
+**Date:** 2026-12-21. **Run by:** Zeeshan. **Status:** measured. All seven decisions were taken on 2027-01-02 by Zeeshan ([DECISIONS.md](DECISIONS.md)).
 
 This file records how the chosen `llama.cpp` build really behaves. It is evidence, not a contract. Contract changes it suggests are listed under "Decisions needed".
 
@@ -8,7 +8,7 @@ This file records how the chosen `llama.cpp` build really behaves. It is evidenc
 
 The Python service works with a real `llama-server`. CT3-T06, T07, T08, T09 and T13 pass with the limits stated below.
 
-Two points need a team decision before data is collected:
+Two points needed a decision before data is collected:
 
 1. **The same seed does not always give the same reply** with the server's default settings. Adding `--no-cache-prompt` fixes it for calls made one at a time. Parallel calls can still differ.
 2. **Four launch settings cannot be verified at attach**, because the server does not report them.
@@ -33,7 +33,7 @@ llama-server --model <absolute path> --host 127.0.0.1 --port 8081 --parallel 2 -
 
 - `--ctx-size` is the total over all slots: `slots × ctx_per_slot`.
 - Use an absolute model path. The server reports the path exactly as given, and attach compares it.
-- `--no-cache-prompt` is a proposal (decision 1).
+- `--no-cache-prompt` was a proposal here (decision 1). Every launch now uses it, with `--min-p 0` and a fixed date (CT-1 §12.4).
 
 **Not covered:** Java's `LlamaServerManager` (the server was started by hand and by the tests), Ubuntu, Colab, and any other model.
 
@@ -133,7 +133,9 @@ When a model's chat template uses `<think>` blocks, the server removes that text
 - `--help` says special tokens inside user messages are interpreted by default (`--chat-input-special`). Text such as `<|im_end|>` in a message could then act as a control token. Not tested.
 - `/props` reports `chat_template_caps.supports_system_role`, which may help `model_verify`.
 
-## Decisions needed
+## Decisions (taken 2027-01-02)
+
+Recommendations 1, 2, 3, 4, 6 and 7 were accepted as written. For 5, a cut reply stays a format failure (`length`, R5).
 
 | # | Decision | Recommendation | Who | Before |
 |---|---|---|---|---|

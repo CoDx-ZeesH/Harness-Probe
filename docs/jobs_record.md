@@ -33,6 +33,8 @@ Each event has `id` (its sequence number, starting at 1 and increasing by 1), `e
 
 ## Choices left to the implementer
 
+All accepted on 2027-01-02 ([DECISIONS.md](DECISIONS.md)).
+
 | Choice | Decision | Why |
 |---|---|---|
 | How many jobs run at once | **One**, in submission order. The others wait in `queued` | Matches "one analysis at a time" and keeps slot use predictable |
@@ -52,8 +54,9 @@ Each event has `id` (its sequence number, starting at 1 and increasing by 1), `e
 
 **Input:** `kind` (`calibration` or `main`), `roster` (the primary model IDs, each once) and, for `main`, `tau_analysis_id`. **Result:** `analysis_id` and `manifest`, the content of `analysis_manifest.json`. The tables are in `data/analysis/<analysis_id>/`.
 
-- **Subprocess:** the service runs `python -m hp_analysis`, which reads `parquet/` and writes `analysis/` in the service's data directory. No model needs to be attached.
+- **Subprocess:** the service runs `python -m hp_analysis`, which reads `parquet/` and `freeze/MANIFEST.json` and writes `analysis/` in the service's data directory. No model needs to be attached.
 - **Fixed values:** the seed, the bootstrap draws, the headline m and the folders are not request fields. Sending one is `BAD_REQUEST`.
+- **Frozen data:** the manifest says `dataset_frozen: true` when `freeze/MANIFEST.json` in the data directory lists the same SHA-256 for both Parquet files (CT-5 §5.1).
 - **Refused analysis:** the job fails with `ANL_INPUT_INVALID` or `ANL_TAU_NOT_LOCKED`. These are CT-5 codes, not API codes, so they appear only in a job's `error`. Each input finding is a `log` event, up to 100, then a count of the rest.
 - **Crash:** the job fails with `INTERNAL_ERROR`. The details go to the service log only.
 - **Cancel, or the service stopping:** the subprocess is stopped first, then its folder is removed, even if it had just been renamed. A cancelled job never leaves a directory.
@@ -72,6 +75,6 @@ Each event has `id` (its sequence number, starting at 1 and increasing by 1), `e
 | Run | Result |
 |---|---|
 | `tests/test_ct3_jobs.py` against the fake server | 19 passed, five runs in a row |
-| `tests/test_ct3_analysis_job.py`, 10 tests with the real subprocess on the synthetic data | Passed. Removing the kill or the clean-up on purpose makes the cancel test fail |
+| `tests/test_ct3_analysis_job.py`, 11 tests with the real subprocess on the synthetic data | Passed. Removing the kill or the clean-up on purpose makes the cancel test fail |
 | Real server, `laptop_6gb` | A 6-item batch never used more than 2 slots. `model_verify` on the real file matched the registry and passed readiness. 20 real-server tests passed, two runs in a row |
 | Real server, `cpu_smoke` | 19 passed, 1 skipped |

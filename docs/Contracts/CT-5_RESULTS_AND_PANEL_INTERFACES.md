@@ -2,7 +2,7 @@
 
 **Project:** Harness-Probe (28_CS_4G_17) · **Baseline:** 1.0 · **Document date:** 18 December 2026
 **Contract:** CT-5 (Priority P2; §5.2 P3) · **Contract major version:** 1 (`X-HP-Contract: 1`) · **Depends on:** CT-1, CT-3, CT-4
-**Document status:** Decisions C5-D-1 to C5-D-5 are **frozen**. Rules in §7 are **derived** and await owner confirmation. Items in §8 are **OPEN**.
+**Document status:** Decisions C5-D-1 to C5-D-5 are **frozen**. The derived rules in §7 were confirmed, and the items in §8 decided, on 2027-01-02.
 
 ---
 
@@ -17,7 +17,7 @@ This contract defines run control (states, commands, events), the outputs of sta
 | **Namrata** (maintainer §5.3 events and `RunEventBus`; reviewer §5.1, §5.2; Tabs 1 to 6) | §5.3, §3, and the consumption rules in §5.1 and §5.2 |
 | **Nikhil** | CT2-OP-6 closure (§5.3) |
 
-**Status labels:** *Frozen* (confirmed), *Derived* (follows from the Master Specification, `ARCHITECTURE.md`, CT-1 to CT-4 but not explicitly confirmed; §7), *Implementer-defined* (the owner decides; the stated test proves it), *OPEN* (do not implement against it; §8).
+**Status labels:** *Frozen* (confirmed), *Derived* (follows from the Master Specification, `ARCHITECTURE.md`, CT-1 to CT-4; confirmed 2027-01-02; §7), *Implementer-defined* (the owner decides; the stated test proves it), *OPEN* (no item has this status since 2027-01-02; §8).
 
 ---
 
@@ -107,6 +107,7 @@ Zeeshan approves cross-component decisions.
 #### Allowed inputs, and incomplete or unfrozen data
 
 - An analysis reads only Parquet (CT-4). At start it re-verifies the invariants it depends on: unique keys, one `comparability_key` and one `param_b` per `model_id`, no mock rows, matching `prompts_sha256` (CT-1 §13, CT-4 §4.3). A violation stops it with `ANL_INPUT_INVALID`.
+- **How an analysis knows its data is frozen (decided 2027-01-02).** Besides `data/parquet/`, it reads one more file: `data/freeze/MANIFEST.json` (CT-4 §4.5). The data is frozen when that file exists and lists, for every Parquet file the analysis reads, the same SHA-256. In any other case it is unfrozen.
 - **Unfrozen data** is allowed. The manifest records `dataset_frozen: false`. Only analyses with `dataset_frozen: true` may feed reported results (CT-1 §4.2).
 - **Incomplete data** is allowed only on unfrozen data. A unit whose paired tasks are not all present in both arms, or whose probe features cannot be computed, is **excluded**, not estimated. It is listed in the manifest under `excluded_units` with `unit_id` and a reason. An analysis with exclusions records `partial: true`.
 - An analysis with `dataset_frozen: true` has no exclusions, because a frozen dataset is complete (CT-4 §4.5).
@@ -133,7 +134,7 @@ CT-1 §4.2 gives the minimum. The complete content is:
 - `ci_low` and `ci_high` are the 95% interval of `delta` from 10,000 paired-task bootstrap draws. `label_reliable = true` if that interval lies wholly on one side of τ.
 - Results are reported on all units and on reliable units.
 - **Decision regret:** `regret(u, c) = max(s_a, s_b − τ) − (s_c − τ · 1[c = B])`, where `c` is the chosen configuration. Switching to B costs τ. The best choice has regret 0.
-- Which calibration cells form τ is derived (§7) and the roster is OPEN (§8).
+- Which calibration cells form τ is fixed in §7 (7.2). The roster is provisional until the Week-9 lock (CT-1 §11.1).
 
 #### `units.parquet` (key: `model_id`, `slice_id`, `mechanism`)
 
@@ -152,7 +153,7 @@ One row per unit, 72 rows on the core worlds. `UnitRow` (Java) is one row of thi
 | `sign` | enum `help`, `neutral`, `hurt` | No | |
 | `label_reliable` | boolean | No | |
 | `f_p1_exact_gap`, `f_p2_repair_gap`, `f_p3_schema_gap`, `f_p4_suppress_gap`, `f_p6_fix_gap` | number | Yes | Unit features `f_p(u) = Q(p,B,u) − Q(p,A,u)`. `null` when the family does not apply to the mechanism |
-| `f_p5_*` | number | Yes | P5 feature. Its name is OPEN (§8). `null` if P5 is cut |
+| `f_p5_logprob_gap` | number | Yes | P5 feature: the difference of the mean log-probability per token (CT-4 §4.1). `null` if P5 is cut or its rows are absent |
 | `probe_tokens`, `rollout_tokens` | integer | No | Tokens for ρ at the headline `m`, with all features of the mechanism (below) |
 | Provenance | CT-1 §6.1 as applicable to analysis | | Not repeated. The manifest carries the provenance of the inputs |
 
@@ -160,12 +161,13 @@ One row per unit, 72 rows on the core worlds. `UnitRow` (Java) is one row of thi
 
 | `mechanism` | Applicable families | Features |
 |---|---|---|
-| `schema` | P1, P3, P5 | `f_p1_exact_gap`, `f_p3_schema_gap`, P5 feature |
+| `schema` | P1, P3, P5 | `f_p1_exact_gap`, `f_p3_schema_gap`, `f_p5_logprob_gap` |
 | `parser` | P1, P2 | `f_p1_exact_gap`, `f_p2_repair_gap` |
 | `decoding` | P1, P4, P6 | `f_p1_exact_gap`, `f_p4_suppress_gap`, `f_p6_fix_gap` |
 
-- Q(p, s, u) is built from the item values of CT-4 §4.1: `H0` rows give state A, and the B rows with `mechanism` equal to the unit's give state B. How the item values aggregate into Q is the item scoring definition (CT-4, CT4-OP-2).
-- **ρ.** `ρ(u, F, m) = (probe tokens of feature set F at m prefixes) ÷ (rollout tokens of both arms of u)`. Each distinct request needed by F is counted once, at original cost; a derived row adds its source row's tokens only when that source is not already counted in F (CT-4 C4-D-2). `rollout_tokens` sums `prompt_tokens + completion_tokens` over the unit's `H0` and B episodes.
+- Q(p, s, u) is built from the item values of CT-4 §4.1: `H0` rows give state A, and the B rows with `mechanism` equal to the unit's give state B. Q is the plain mean of the item values (CT-4 §4.1, "Probe item definitions").
+- **ρ.** `ρ(u, F, m) = (probe tokens of feature set F at m prefixes) ÷ (rollout tokens of both arms of u)`. Each distinct request needed by F is counted once, at original cost; a derived row adds its source row's tokens only when that source is not already counted in F (CT-4 C4-D-2). Rows of P1 to P4 with the same prefix and configuration are one request (CT-4 §4.1). `rollout_tokens` sums `prompt_tokens + completion_tokens` over the unit's `H0` and B episodes.
+- **Headline m (decided 2027-01-02).** The largest m in {10, 20, 30, 45, 60} whose mean ρ over the units, with each mechanism's full feature set, is at most 0.20. If none qualifies, m = 10 and the `cost_ratio` gate fails. Until it is locked, m = 60.
 
 #### Other tables
 
@@ -208,7 +210,7 @@ Column sets are fixed. Keys are in the first column of each row.
 
 - Primary inference is a 10,000-draw two-stage bootstrap (resample models, then tasks within each model), shown alongside the exact 6-model leave-one-model-out distribution.
 - All random choices use the fixed seed.
-- A pre-Week-8 power simulation (`power_sim.py`) aims for at least 80% power. If under-powered, the fallback is 8 models or an exploratory framing (Master Specification §13). Its output location is implementer-defined, written through the same atomic rule.
+- A pre-Week-8 power simulation (`power_sim.py`) aims for at least 80% power. If under-powered, the fallback is 8 models or an exploratory framing (Master Specification §13). It writes `data/analysis/<analysis_id>/` by the same atomic rule: `power.parquet`, `power_summary.json` and the manifest, with `kind: power` in `analysis_config` (decided 2027-01-02).
 
 #### S4 validation without probe features (C5-D-4)
 
@@ -217,7 +219,8 @@ Column sets are fixed. Keys are in the first column of each row.
 - **Baselines B0 to B4** are evaluated on S4 units. B2 and B3 use only core units for training.
 - **Predictors** are evaluated on S4 units using, for the model and mechanism of the unit, the **core-world** probe features of that model aggregated over the four core worlds. The predictor is the one trained on core units of the **other** models (as in S2). No S4 outcome is used for training, calibration or selection.
 - Rows for S4 appear in `predictions.parquet` and `evaluations.parquet` with `split = S4`.
-- The exact aggregation over worlds and the confirmation that the statistics are sound are for Zeeshan (§7, §8).
+- **Aggregation (decided 2027-01-02).** Each feature is the plain mean of the four core-world features of that model and mechanism.
+- **How to read S4.** The features are the same for both S4 worlds, so there are only 18 different inputs, from 6 models. S4 results are descriptive: intervals resample models, and no hypothesis is tested.
 
 #### Human QA summary (`qa_summary.json`)
 
@@ -271,6 +274,8 @@ A `fail` result means the oracle must be fixed and the affected runs regenerated
 
 #### Tab 6 flow (2-minute live pre-screener)
 
+**Which artifact (decided 2027-01-02).** One per mechanism, trained on all core units with features at m = 20. It is M1 or M2, whichever has the lower mean regret under S2 with the locked τ on all units, and M1 on a tie.
+
 1. The user loads an unseen GGUF. Java runs `model_verify` (CT-3 §3.4).
 2. `ProbeEngine` runs a seeded 20-prefix subset on World 1: 7 early, 8 middle and 5 completion, through the same `hp-mech` classes (CT-2 §6.7).
 3. Java sends the probe item rows of each mechanism to `POST /v1/features/unit`, then the features to `POST /v1/predict`.
@@ -292,7 +297,7 @@ The demo rows are **not collected data**. They are kept outside `data/parquet/` 
 |---|---|---|
 | (none) | `CREATED` | The run is created |
 | `CREATED` | `QUEUED` | A start command is accepted |
-| `QUEUED` | `RUNNING` | The `depends_on` experiments are satisfied and the services are ready (derived, §7) |
+| `QUEUED` | `RUNNING` | The `depends_on` experiments are satisfied and the services are ready (derived, §7). A start is refused when a dependency is not satisfied and has no queued or running run (CT-1 §10.1) |
 | `RUNNING` | `PAUSED` | A pause command, or an internal defect (C5-D-2) |
 | `PAUSED` | `RUNNING` | A resume command |
 | `RUNNING` | `COMPLETED` | All expected work is stored |
@@ -321,7 +326,7 @@ A command not allowed in the current state is refused with `RUN_TRANSITION_INVAL
 #### Gates and completion
 
 - When a run completes, its experiment's `pass_gates` are evaluated (CT-1 §10.1). Each gate result is recorded with the run and sent as a `gate_result` event. A run whose work is complete but a gate fails is still `COMPLETED`. The failure appears in the exit code (below) and the gate result (derived, §7).
-- Gate names, parameters and dependency edges are authored with the experiment files (CT-1 OD-7). CT-5 defines how results are reported, not their content.
+- Gate names, parameters and dependency edges are in CT-1 §10.4. CT-5 defines how results are reported, not their content.
 
 #### Events
 
@@ -359,9 +364,10 @@ An event stream per run, served by Java to the Panel as Server-Sent Events by `R
 | 3 | Infrastructure | The run ended `FAILED_INFRA`, a service is unreachable |
 | 4 | Validation | `REC_*`, `CMP_*`, `MRG_*`, `WRL_ALLOCATION_INVALID`, `WRL_TASK_OVERLAP`, `WRL_NONDETERMINISTIC`, `ANL_*` |
 | 5 | Acceptance fail | A gate fails, `WRL_ORACLE_TEST_FAILED`, `GrammarLiveTest` or `P5ScoringTest` fails, a QA summary of `fail` |
+| 6 | Incomplete | The run ended `PAUSED` or `CANCELLED`, so its work is not finished (decided 2027-01-02) |
 
-- A command exits with the code of the first failing category in the order 2, 4, 3, 5, and 0 if none applies (derived, §7).
-- The exit code of a command that ended with `PAUSED` or `CANCELLED` is OPEN (§8).
+- A command exits with the code of the first failing category in the order 2, 4, 3, 5, 6, and 0 if none applies (derived, §7).
+- A run that an internal defect paused also exits with 6.
 
 ---
 
@@ -393,9 +399,9 @@ CT-5 is accepted when every unblocked test passes on Ubuntu and Windows CI, and 
 
 ---
 
-## 7. Derived Rules Awaiting Confirmation
+## 7. Derived Rules (confirmed 2027-01-02)
 
-The owner named confirms or corrects each rule before implementation.
+Zeeshan confirmed all of them, for every owner named. 7.7 and 7.8 are clarified by the decisions in §5.3.
 
 | ID | Rule | Basis | Confirms |
 |---|---|---|---|
@@ -406,25 +412,26 @@ The owner named confirms or corrects each rule before implementation.
 | 7.5 | **Units cost columns.** `probe_tokens` and `rollout_tokens` in `units.parquet` use the headline `m` and the mechanism's full feature set. Other `m` values and subsets are in `cost_ablation.parquet`. | The spec lists one pair of columns, but ρ depends on F and m | Zeeshan |
 | 7.6 | **Artifact ID.** `pr-<yyyymmdd>-<hhmmss>-<6 hex>`. | CT-1 leaves the artifact folder name as `<id>` | Zeeshan |
 | 7.7 | **Runs.** One run executes one experiment. A pause lets work in flight finish. `QUEUED` means waiting for `depends_on` and ready services. On restart, `QUEUED` and `RUNNING` become `PAUSED`. | The spec lists states without triggers | Sachin |
-| 7.8 | **Gates and exit codes.** A failed gate leaves the run `COMPLETED` and produces exit code 5. A command exits with the first failing category in the order 2, 4, 3, 5. | Run state describes execution, exit code acceptance | Sachin |
+| 7.8 | **Gates and exit codes.** A failed gate leaves the run `COMPLETED` and produces exit code 5. A command exits with the first failing category in the order 2, 4, 3, 5, 6. | Run state describes execution, exit code acceptance | Sachin |
 | 7.9 | **Demo isolation.** Tab 6 probe rows are not collected data and are stored apart from the datasets. | Demo probes use an unseen model and a seeded subset, not the frozen design | Namrata, Sachin |
 | 7.10 | **Job stream resumption (closes CT3-OP-5).** Python keeps all events of a job while the job record exists and honours `Last-Event-ID`. Java forwards the browser's value. | The same rule as run events | Zeeshan, Sachin |
 
 ---
 
-## 8. Open Items
+## 8. Open Items (decided 2027-01-02)
 
-| ID | Open item | Blocks | Owner (with) | Closed by |
+Decided by Zeeshan, for every owner, without a teammate's review. Reasons are in [DECISIONS.md](../DECISIONS.md).
+
+| ID | Open item | Blocks | Owner (with) | Decision (2027-01-02, Zeeshan) |
 |---|---|---|---|---|
-| CT5-OP-1 | Name of the P5 feature, and whether P5's value is a log-probability difference | `units.parquet` P5 column | Zeeshan (Namrata) | Item scoring (CT-4 CT4-OP-2) |
-| CT5-OP-2 | Exact aggregation of core-world features for S4 units, and confirmation that the statistics are sound | S4 evaluation | Zeeshan | Analysis implementation |
-| CT5-OP-3 | Exit code of a command that ends with `PAUSED` or `CANCELLED` | CLI behaviour | Sachin (Zeeshan) | Implementation |
-| CT5-OP-4 | Gate registry, parameters and `depends_on` edges (CT-1 OD-7) | `gate_result` content | Sachin (Zeeshan) | Experiment files |
-| CT5-OP-5 | Primary model roster (CT-1 OD-2), which fixes τ's cells | The locked τ | Zeeshan (Sachin) | Week-9 roster lock |
-| CT5-OP-6 | Which predictor artifacts Tab 6 serves | Tab 6 | Zeeshan (Namrata) | Primary results |
-| CT5-OP-7 | Output location and format of `power_sim.py` | Week-8 power check | Zeeshan | Implementation |
+| CT5-OP-1 | Name of the P5 feature, and whether P5's value is a log-probability difference | `units.parquet` P5 column | Zeeshan (Namrata) | **Decided.** `f_p5_logprob_gap`, a difference of mean log-probabilities per token |
+| CT5-OP-2 | Exact aggregation of core-world features for S4 units, and confirmation that the statistics are sound | S4 evaluation | Zeeshan | **Decided.** Mean over the four core worlds; S4 is descriptive (§5.1) |
+| CT5-OP-3 | Exit code of a command that ends with `PAUSED` or `CANCELLED` | CLI behaviour | Sachin (Zeeshan) | **Decided.** Exit code 6, "Incomplete" (§5.3) |
+| CT5-OP-4 | Gate registry, parameters and `depends_on` edges (CT-1 OD-7) | `gate_result` content | Sachin (Zeeshan) | **Decided.** CT-1 §10.4 |
+| CT5-OP-5 | Primary model roster (CT-1 OD-2), which fixes τ's cells | The locked τ | Zeeshan (Sachin) | Provisional roster in CT-1 §11.1. Final at the Week-9 lock |
+| CT5-OP-6 | Which predictor artifacts Tab 6 serves | Tab 6 | Zeeshan (Namrata) | **Decided.** One M1 or M2 artifact per mechanism at m = 20 (§5.2) |
+| CT5-OP-7 | Output location and format of `power_sim.py` | Week-8 power check | Zeeshan | **Decided.** `data/analysis/<analysis_id>/`, §5.1 |
 
-None blocks the rest of this document. Items 3 and 4 block integration, and 1 and 2 block implementation of their tables.
 
 ---
 

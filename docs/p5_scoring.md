@@ -1,6 +1,6 @@
 # P5 Scoring Record (R0-Z7)
 
-**Date:** 2026-12-21. **Run by:** Zeeshan. **Status:** `/v1/score` is built and tested. **The keep-or-cut decision is still open.**
+**Date:** 2026-12-21. **Run by:** Zeeshan. **Status:** `/v1/score` is built and tested. **P5 is kept provisionally** (decided 2027-01-02, [DECISIONS.md](DECISIONS.md)): T2 and T4 have not been run.
 
 `/v1/score` returns the probability, as a log-probability, that the model would write the gold call one token at a time. Probe P5 uses it. CT-3 §3.3 keeps P5 only if `P5ScoringTest` passes the five checks T1 to T5 of the Master Specification. The Master Specification is not in the repository, and the contracts describe only T1, T3 and T5:
 
@@ -8,11 +8,11 @@
 |---|---|---|
 | T1 | Exactly one value per token. A missing value is an error, never null | **Met**, except for text containing a character split across tokens: that returns `INTERNAL_ERROR` (see below) |
 | T2 | Not described in the contracts | Not run |
-| T3 | Repeats across slots agree within a tolerance ε (CT3-OP-4) | Identical when requests run one at a time, on either slot. Up to 0.34 apart per token when two identical requests run together. ε not chosen yet |
+| T3 | Repeats across slots agree within a tolerance ε (CT3-OP-4) | Identical when requests run one at a time, on either slot. Up to 0.34 apart per token when two identical requests run together. ε = 0, with requests one at a time |
 | T4 | Not described in the contracts | Not run |
 | T5 | Values are unconstrained | **Met** |
 
-**To finish R0-Z7** I need the exact wording of T1 to T5. Namrata needs to agree ε with me.
+**To finish R0-Z7** the exact wording of T1 to T5 is needed. The available PDF of the Master Specification stops at §2.5. If T2 or T4 fails, P5 is cut before data collection.
 
 ## How scoring works
 
@@ -49,7 +49,15 @@ The variation comes from requests being processed together, not from the slot.
 - **Context.** If the prompt and the target together do not fit in `ctx_per_slot`, Python returns `CONTEXT_OVERFLOW`.
 - **Timeout.** The service's generation timeout applies (provisional: 120 s). When it fires, the server stops and the slot is freed. A test checks this.
 
-## Decisions needed
+## Decisions (taken 2027-01-02)
+
+- **1:** still missing, see above.
+- **2:** ε = 0. P5 requests run one at a time.
+- **3:** world data and gold calls are ASCII only.
+- **4: no**, against the recommendation below. No P5 request is ever repeated, resume skips stored rows, and the cache identity has no field for `target_text`.
+- **5:** kept provisionally.
+
+The original questions:
 
 | # | Decision | Recommendation | Who |
 |---|---|---|---|

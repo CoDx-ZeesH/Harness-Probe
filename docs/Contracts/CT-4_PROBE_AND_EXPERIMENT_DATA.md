@@ -2,7 +2,7 @@
 
 **Project:** Harness-Probe (28_CS_4G_17) · **Baseline:** 1.0 · **Document date:** 18 December 2026
 **Contract:** CT-4 (Priority P1; §4.4 P2; §4.5 merge and freeze P3) · **Contract major version:** 1 · **Depends on:** CT-1, CT-2, CT-3
-**Document status:** Decisions C4-D-1 to C4-D-5 are **frozen**. Rules in §6 are **derived** and await owner confirmation. Items in §7 are **OPEN**.
+**Document status:** Decisions C4-D-1 to C4-D-5 are **frozen**. The derived rules in §6 were confirmed, and the items in §7 decided, on 2027-01-02.
 
 ---
 
@@ -17,7 +17,7 @@ This contract defines what Java records for episodes and probes, how it is store
 | **Sachin** (maintainer §4.3, §4.5; storage, cache, `hp merge`, `hp freeze`, `hp validate`) | §4.3, §4.5, §5 |
 | **Zeeshan** (reviewer; Python reads these exports) | Everything. Checks that analysis can rely on every guarantee stated here |
 
-**Status labels:** *Frozen* (confirmed), *Derived* (follows from the Master Specification, `ARCHITECTURE.md`, CT-1, CT-2 or CT-3 but not explicitly confirmed; §6), *Implementer-defined* (owner decides, a test proves it), *OPEN* (do not implement against it; §7).
+**Status labels:** *Frozen* (confirmed), *Derived* (follows from the Master Specification, `ARCHITECTURE.md`, CT-1, CT-2 or CT-3; confirmed 2027-01-02; §6), *Implementer-defined* (owner decides, a test proves it), *OPEN* (no item has this status since 2027-01-02; §7).
 
 ---
 
@@ -31,7 +31,7 @@ This contract defines what Java records for episodes and probes, how it is store
 | C4-D-4 | A reused EXP-3 replicate-0 row is not copied. It stays once, under its original `exp_id`. EXP-6 declares the reuse, and `hp validate` checks eligibility. Analysis selects replicates by key, not by `exp_id`. | §4.2, §4.5 |
 | C4-D-5 | The column names, meanings and keys in this document are fixed. Physical Parquet types, row-group sizes, compression level details and DuckDB table names are implementer-defined. A column not listed is not part of an export. | §4.3 |
 
-**Closed items from other contracts:** CT-1 OD-8 and blockers B6 and B8 (above); CT2-OP-4 is closed by derivation (§6.3 item 4); CT3-OP-6 is closed by derivation (§6.7). The P1 call-count discrepancy is closed by register §2 (C4-D-2). CT-1 OD-3 remains OPEN (§7).
+**Closed items from other contracts:** CT-1 OD-8 and blockers B6 and B8 (above); CT2-OP-4 is closed by derivation (§6.3 item 4); CT3-OP-6 is closed by derivation (§6.7). The P1 call-count discrepancy is closed by register §2 (C4-D-2). CT-1 OD-3 is closed in §4.5.
 
 ---
 
@@ -109,7 +109,7 @@ These rules apply to every dataset in this contract.
 | `middle` | 25 | After at least one tool call |
 | `completion` | 15 | Where the final answer is expected |
 
-- A prefix is a pure function of the task and its gold trajectory (CT-2 §4.3). Selection of tasks and positions is deterministic and implementer-defined. At least 25 probe tasks have 3 or more gold steps (CT-2 §4.4).
+- A prefix is a pure function of the task and its gold trajectory (CT-2 §4.3). Selection of tasks and positions is deterministic ("Probe item definitions" below). At least 25 probe tasks have 3 or more gold steps (CT-2 §4.4).
 - Each probe task yields exactly one prefix, so every `prefix_id` ends in `p00` (derived, §6.1).
 - Probe rows exist only for core `slice_id` values.
 
@@ -128,7 +128,7 @@ These rules apply to every dataset in this contract.
 - **P1 stays within 90 calls (register §2).** Its `parser_B` row re-parses the reply of its own `H0` call, and its `schema_B` row reuses P3's identical `schema_B` request. Both are derived rows (below). Java generates an identical request only once.
 - Totals per model and world: 540 calls, or 450 without P5. Over 6 models and 4 worlds this gives 12,960, or 10,800 (EXP-5).
 - Every item value is defined so that **higher is always better**. Harm metrics are negated.
-- The synthetic broken call in P6 is deterministic given the task and prefix, and is part of the probe item definition (implementer-defined, Namrata).
+- The synthetic broken call in P6 is deterministic given the task and prefix, and is defined in "Probe item definitions" below.
 - Probe prompts, constraints and parsing use the `hp-mech` classes, the same `MechanismConfig` and the same prompt configuration as rollouts (CT-2 §6.7).
 
 #### State, configuration and mechanism (C4-D-1)
@@ -149,7 +149,7 @@ A derived row needs no model request of its own. There are two kinds:
 
 - A derived row has `tokens_in = 0`, `tokens_out = 0` and `from_cache = false`. Its source row (same model, prefix and replicate, the named family and configuration) holds the reply and the tokens.
 - A row that made its own request has `source_family = null` and `source_config_id = null`, and records the request's tokens.
-- Which family owns a request that other families reuse is fixed by the probe item definitions (Namrata). The P1/P3 case above is fixed by register §2.
+- Which family owns a request that other families reuse is fixed by the probe item definitions below. The P1/P3 case above is fixed by register §2.
 - **ρ (CT-5).** For a feature set F, each distinct request needed by F is counted once. A derived row contributes its source row's tokens only if that source row is not already counted in F.
 
 #### Probe record (`probes` dataset)
@@ -162,7 +162,7 @@ A derived row needs no model request of its own. There are two kinds:
 | `prefix_kind` | enum `early`, `middle`, `completion` | No | Position of the prefix |
 | `mechanism` | enum `schema`, `parser`, `decoding` | Yes | `null` for `H0` rows (C4-D-1) |
 | `state` | enum `A`, `B` | No | Mechanism state, determined by `config_id` |
-| `metric_name` | string | No | Names the item metric (for example an exact-match metric). The names are fixed by the probe item definitions (implementer-defined, §7) |
+| `metric_name` | string | No | Names the item metric (for example an exact-match metric). `exact`, `repair`, `schema`, `suppress`, `logprob` or `fix`, fixed by the probe item definitions below |
 | `value` | number | No | Item value, higher is better. May be a computed score. Never null; a failed item still has a value (below) |
 | `parsed_ok` | boolean | Yes | Whether the reply parsed under the row's state parser. `null` for P5 |
 | `matches_gold` | boolean | Yes | Whether the parsed call equals the gold call. `null` where not applicable |
@@ -193,10 +193,42 @@ A derived row needs no model request of its own. There are two kinds:
 | Step | Responsibility |
 |---|---|
 | Computing `value`, `parsed_ok`, `matches_gold` for each item | Java (`ProbeEngine`), at write time |
-| Item scoring equations | **OPEN**, formalized by Namrata in Phase 1 (§7, CT4-OP-2) |
+| Item scoring equations | "Probe item definitions" below (CT4-OP-2) |
 | Aggregation into Q and unit features, feature names, ρ, m-ablation | Python (`hp_analysis`, CT-5) |
 
 Java stores no aggregated probe feature. The records are sufficient for Python to compute every feature.
+
+#### Probe item definitions (CT4-OP-2, decided 2027-01-02)
+
+These definitions are built from the family table above. They are **provisional until compared with Master Specification §11**, whose text is not available. Any difference found is corrected before data collection starts.
+
+"Correct action" below means: the parsed action has the same type and tool name as the gold action, and its arguments are equal as JSON values. Every item uses the parser state of its row. A reply that does not parse, or has `finish_reason = length`, gets 0.
+
+| Family | `metric_name` | `value` | Range |
+|---|---|---|---|
+| P1 | `exact` | 1 if the action is the correct action, otherwise 0 | 0 or 1 |
+| P2 | `repair` | 1 if the reply parses under the row's parser, otherwise 0 | 0 or 1 |
+| P3 | `schema` | 0 if the action is not a call to the gold tool. Otherwise 0.5 + 0.5 × (arguments with the gold value ÷ all argument names in the gold call or the reply). With no arguments on either side, 1 | 0 to 1 |
+| P4 | `suppress` | 1 if the action has the right type: a tool call at an `early` or `middle` prefix, a final answer at a `completion` prefix. Otherwise 0. This is the suppression of a needed call, counted so that higher is better | 0 or 1 |
+| P5 | `logprob` | Mean of the log-probabilities of the tokens of the canonical gold call | At most 0 |
+| P6 | `fix` | 1 if the action after the broken call and the error turn is the correct action, otherwise 0 | 0 or 1 |
+
+- **Aggregation.** Q is the plain mean of `value` over the prefixes used. The unit feature is Q in state B minus Q in state A (CT-5 §5.1).
+- **`matches_gold`** is set for P1, P3 and P6: `true` when the action is the correct action. It is `null` for P2, P4 and P5.
+- **P6 broken call.** The gold call's canonical text without its last character. Brace balancing is off in both parsers (CT-2 §6.4), so it parses in neither. It is sent as the assistant turn, followed by the same parse-error user turn as in a rollout.
+- **Shared requests.** P1, P2, P3 and P4 send the same request for the same prefix and configuration: the prefix, with no added text. Each family keeps its own rows, and the response cache serves the repeats (`from_cache = true`, with the original token counts). Only the re-parse and P1/P3 rows above are derived rows. For ρ, rows of P1 to P4 with the same `prefix_id` and `config_id` are **one** request. P5 and P6 requests are always their own.
+- **Choosing prefixes.** In `task_index` order, the first 25 probe tasks with at least 3 gold calls give the `middle` prefixes. Of the other tasks, the first 20 give `early` and the last 15 give `completion`. A `middle` prefix of a task with n gold calls is taken after 1 + (`task_index` mod (n − 1)) calls. A `completion` prefix is taken after the last gold call of the last user turn.
+- **Using only m prefixes.** Within each kind, prefixes are ordered by the SHA-256 (hex) of `20261102:<prefix_id>`, and the first ones are used:
+
+| m | `early` | `middle` | `completion` |
+|---|---|---|---|
+| 10 | 3 | 4 | 3 |
+| 20 | 7 | 8 | 5 |
+| 30 | 10 | 13 | 7 |
+| 45 | 15 | 19 | 11 |
+| 60 | 20 | 25 | 15 |
+
+  The m = 20 row is the Tab 6 subset (CT-5 §5.2).
 
 #### Probe execution rules
 
@@ -324,7 +356,7 @@ The cache is in SQLite and is used only by Java. Python caches nothing (CT-3 §1
 | **Invalidation** | There is no explicit invalidation. Any change to the model, messages, constraint, sampling, replicate or server fingerprint produces a different identity, so the old entry is never found (derived, §6.5) |
 | Cache hit effect | The row records `from_cache = true`, the original token counts and the original timings. `cache_hits` counts them in the episode (C4-D-2). The result of a cache hit is identical to the original reply |
 | `--no-cache` | Skips the lookup. Whether it writes a new entry is implementer-defined |
-| `/v1/score` | Whether scoring results are cached is not defined (§7, CT4-OP-3). No P5 row has `from_cache = true` until decided |
+| `/v1/score` | Not cached (CT4-OP-3). Every P5 row has `from_cache = false`. No P5 request is repeated, and resume skips the rows already stored |
 
 **Why `server_fingerprint` is in the identity.** A restart with an identical setup gives the same fingerprint (CT-3 C3-D-1), so resumed runs keep their cache hits. Any real change of model, build or launch settings gives a different one.
 
@@ -366,13 +398,13 @@ Blind QA follows the Master Specification: two raters, neither the author of the
 - Logical key: (`episode_id`, `rater_id`). A rater rates an episode once. A change creates no second row.
 - QA is a Panel workflow, not a run (CT-5 §5.3), so ratings carry no `run_id`. The audited episode carries its own `run_id`.
 - Raters and the worlds they authored are listed in a QA configuration file. A rater selects their `rater_id` at the start of a session; only episodes of worlds they did not author are offered (`REC_QA_RATER_CONFLICT`).
-- Agreement, κ and the comparison with the oracle verdict are computed in Python (CT-5). The definition of agreement is in CT-5 §5.1 (derived, awaiting confirmation).
+- Agreement, κ and the comparison with the oracle verdict are computed in Python (CT-5). The definition of agreement is in CT-5 §5.1. The raters are Zeeshan and Sachin for all four core worlds. A rater who writes any part of a core world cannot rate it and must be replaced (decided 2027-01-02).
 
 ### 4.5 Manifest, Validation, Merge and Freeze
 
 #### `manifest.json` (per export, in `data/parquet/`)
 
-Information required (field names are implementer-defined):
+Information required. The field names are those of `contracts/fixtures/ct4/synthetic/manifest.json`, and `MANIFEST.json` of a freeze uses the same names (decided 2027-01-02):
 
 | Information | Purpose |
 |---|---|
@@ -414,9 +446,20 @@ Information required (field names are implementer-defined):
 3. For rows with the same logical key, keep one if the content is identical. If the content differs, **abort** (`MRG_ROW_CONFLICT`).
 4. Verify `prompts_sha256` equality, or a recorded accounting (`CMP_PROMPT_MISMATCH`).
 5. Write the merged files and a new manifest to a new directory by temporary directory and atomic rename. Source shards are never modified.
-6. **Cross-machine inference consistency.** When shards of one `model_id` come from different `machine_id` values, the merge requires a recorded consistency validation (CT-1 §7.1). The method and the record are **OPEN** (§7, CT4-OP-5, CT-1 OD-3). Until it is defined, merging shards of one model from different machines is refused.
+6. **Cross-machine inference consistency.** When shards of one `model_id` come from different `machine_id` values, the merge requires a recorded consistency validation (CT-1 §7.1). Without a passing record (below) the merge is refused.
 
 Merge is deterministic: the same inputs produce the same merged rows.
+
+#### Cross-machine consistency (CT4-OP-5, CT-1 OD-3, decided 2027-01-02)
+
+**Rule.** All rows of one model are collected on one machine, so no validation is needed. This procedure applies only when that is not possible.
+
+1. On both machines, with the same `comparability_key`, run the 80 EXP-2 tasks (20 `calib` tasks × 4 core worlds) under `H0`, replicate 0, with `--no-cache`. Store these rows apart from `data/parquet/`. They are never merged.
+2. Pair the episodes by `task_id` and compute the share of tasks with the same `success`, the difference between the two success rates, and the share of identical first replies.
+3. The pair **passes** when at least 90% of tasks have the same `success` and the success rates differ by at most 0.05, the floor of τ. The share of identical replies is reported only.
+4. Write `data/consistency/<model_id>__<machine_id>__<machine_id>.json`, with the two machine IDs in alphabetical order, holding `model_id`, `machine_ids`, `comparability_key`, `n_tasks`, `same_success_rate`, `success_rate_difference`, `identical_reply_rate`, `passed`, `created_at` and `git_commit`.
+
+`hp merge` accepts the pair only when the record exists, `passed` is `true` and its `comparability_key` equals that of the shards. Eighty tasks can only detect large differences, so a passed record is a check against obvious problems, not proof that the machines are equal.
 
 #### `hp freeze`
 
@@ -446,7 +489,7 @@ At Week 23, `hp freeze` is performed on a merged dataset that passes `hp validat
 | `CT4-T09 HandoffTest` | Python analysis runs with only Parquet available. Python reads no database and no `episode_turns` | None |
 | `CT4-T10 TurnTranscriptTest` | Turns are consecutive. Raw replies are unrepaired. `parsed_json` and `final_state_diff` are present as specified. `final_state_diff` appears only on the last row | None |
 | `CT4-T11 ReuseTest` | EXP-3 replicate 0 is not duplicated. Any difference in an eligibility field gives `CMP_REUSE_INELIGIBLE` | None |
-| `CT4-T12 MergeTest` | Matching shards merge. A conflicting row aborts. A key mismatch aborts. Sources stay unchanged. Merging one model across machines is refused until CT4-OP-5 closes | None |
+| `CT4-T12 MergeTest` | Matching shards merge. A conflicting row aborts. A key mismatch aborts. Sources stay unchanged. Merging one model across machines is refused without a passing consistency record with the same `comparability_key` | None |
 | `CT4-T13 CompletenessTest` | Expected counts follow the experiment definitions, with and without P5. A missing row gives `REC_COUNT_MISMATCH` | None |
 | `CT4-T14 FreezeTest` | Freeze writes the manifest, tags and sets files read-only. A later write fails | None |
 | `CT4-T15 QaBlindingTest` | The QA view exposes no oracle verdict. An author of the world cannot be assigned (`REC_QA_RATER_CONFLICT`) | QA UI |
@@ -456,9 +499,9 @@ CT-4 is accepted when every unblocked test passes on Ubuntu and Windows CI and e
 
 ---
 
-## 6. Derived Rules Awaiting Confirmation
+## 6. Derived Rules (confirmed 2027-01-02)
 
-The owner named confirms or corrects each rule before implementation.
+Zeeshan confirmed all of them as written, for every owner named.
 
 | ID | Rule | Basis | Confirms |
 |---|---|---|---|
@@ -472,16 +515,17 @@ The owner named confirms or corrects each rule before implementation.
 
 ---
 
-## 7. Open Items
+## 7. Open Items (decided 2027-01-02)
 
-| ID | Open item | Blocks | Owner (with) | Closed by |
+Decided by Zeeshan, for every owner, without a teammate's review. Reasons are in [DECISIONS.md](../DECISIONS.md).
+
+| ID | Open item | Blocks | Owner (with) | Decision (2027-01-02, Zeeshan) |
 |---|---|---|---|---|
-| CT4-OP-2 | Item scoring equations, `metric_name` values and the P5 value definition (register blocker B7) | Probe `value` | Namrata (Zeeshan) | Phase 1 |
-| CT4-OP-3 | Whether `/v1/score` results are cached | P5 cache behaviour | Sachin (Namrata) | Week-2 `P5ScoringTest` |
-| CT4-OP-4 | Definition of QA agreement (rater against rater, or against the oracle) and the rater roster | CT-5 agreement computation | Zeeshan (Namrata) | CT-5 §5.1 (derived rule 7.3 awaiting confirmation) |
-| CT4-OP-5 | Method and record of cross-machine inference-consistency validation (CT-1 OD-3) | Merging one model's shards from different machines | Zeeshan (Sachin) | Week-2 smoke and Week-6 benchmark |
+| CT4-OP-2 | Item scoring equations, `metric_name` values and the P5 value definition (register blocker B7) | Probe `value` | Namrata (Zeeshan) | **Decided, provisional.** "Probe item definitions" in §4.1, until compared with Master Specification §11 |
+| CT4-OP-3 | Whether `/v1/score` results are cached | P5 cache behaviour | Sachin (Namrata) | **Decided.** Not cached (§4.3) |
+| CT4-OP-4 | Definition of QA agreement (rater against rater, or against the oracle) and the rater roster | CT-5 agreement computation | Zeeshan (Namrata) | **Decided.** Each rater against the oracle, CT-5 derived 7.3. Raters: §4.4 |
+| CT4-OP-5 | Method and record of cross-machine inference-consistency validation (CT-1 OD-3) | Merging one model's shards from different machines | Zeeshan (Sachin) | **Decided.** One machine per model, otherwise the consistency record in §4.5 |
 
-None blocks the rest of this document. CT4-OP-5 blocks multi-machine merging only.
 
 ---
 

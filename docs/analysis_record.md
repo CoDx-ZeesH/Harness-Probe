@@ -1,6 +1,6 @@
 # Analysis Skeleton Record (R2-Z3)
 
-**Date:** 2026-12-24. **Built by:** Zeeshan. **Status:** built and tested on the synthetic data (H12). Two parts are provisional: the Q aggregation (CT4-OP-2) and the P5 feature (CT5-OP-1). Since 2027-01-02 it also runs as the `analysis` job, see [jobs_record.md](jobs_record.md).
+**Date:** 2026-12-24. **Built by:** Zeeshan. **Status:** built and tested on the synthetic data (H12). The Q aggregation and the P5 feature follow the decisions of 2027-01-02 ([DECISIONS.md](DECISIONS.md)). Since 2027-01-02 it also runs as the `analysis` job, see [jobs_record.md](jobs_record.md).
 
 The analysis reads the Parquet exports, checks them, and computes the noise floor τ, the effect Δ of every unit, its label and interval. It writes `units.parquet` and `analysis_manifest.json` atomically. The rules are CT-5 §5.1 and the Implementation plan C2 and C3.
 
@@ -33,27 +33,27 @@ The analysis reads the Parquet exports, checks them, and computes the noise floo
 ## Results on the synthetic data
 
 - **Exact match:** all 72 units match `answers.json` exactly for `n_tasks`, `s_a`, `s_b`, `delta`, `w`, `sign`, `lineage` and `param_b`.
-- **Features:** every provisional feature matches.
+- **Features:** every feature matches, P5 included.
 - **Reliable labels:** every one of the 59 units with an expected reliability label agrees.
 - **τ:** 0.05, as expected.
 - **Speed:** both analyses together take about 2 seconds.
 
-## Choices to confirm
+## Choices (settled 2027-01-02)
 
 These are items 27 to 31 in [Zeeshan/NEEDS_APPROVAL.md](Zeeshan/NEEDS_APPROVAL.md):
 
-- **27, the analysis configuration and the τ lock.** CT-3 leaves the `analysis` job input open. The configuration has `kind`, `roster`, `dataset_location`, `analysis_root`, `tau_analysis_id`, `seed`, `bootstrap_draws`, `headline_m` and `splits`. Java passes the primary roster, because Python never reads `models.yaml` (CT-1 D-4). A calibration analysis locks its τ.
-- **28, frozen detection.** A dataset is frozen when its directory holds `MANIFEST.json` from `hp freeze`, matched by exact name. **This does not fit the contract layout:** CT-4 §4.5 writes that file to `data/freeze/`, while the analysis reads `data/parquet/`. As it stands, a job always records `dataset_frozen: false`. Needs a decision with Sachin.
-- **29, provisional features.** Q is the mean item value until CT4-OP-2 defines it. The P5 feature is not written, and `p5_available` is `false`, until CT5-OP-1 names it. `p5_rows_present` in the configuration says whether P5 rows exist.
+- **27, the analysis configuration and the τ lock.** CT-3 leaves the `analysis` job input open. The configuration has `kind`, `roster`, `dataset_location`, `freeze_manifest`, `analysis_root`, `tau_analysis_id`, `seed`, `bootstrap_draws`, `headline_m` and `splits`. Java passes the primary roster, because Python never reads `models.yaml` (CT-1 D-4). A calibration analysis locks its τ.
+- **28, frozen detection.** The analysis reads `data/freeze/MANIFEST.json` too. The data is frozen when that file exists and lists the same SHA-256 for both Parquet files. Data changed after the freeze is therefore recorded as unfrozen.
+- **29, features.** Q is the mean item value. The P5 feature is `f_p5_logprob_gap`; it is null, and `p5_available` is `false`, when the data has no P5 rows. `probe_tokens` counts the request that P1 to P4 share for one prefix and configuration once (CT-4 §4.1).
 - **30, bootstrap details** (for `prereg.md`, Z-2):
   - the 95% interval is the 2.5th and 97.5th percentiles with linear interpolation;
   - each unit's random stream is seeded from 20261102 and its `unit_id`, so the result does not depend on unit order;
   - `label_reliable` needs the interval strictly above or strictly below τ.
-- **31, headline m.** `headline_m` is 60, every prefix, until EXP-9 locks it. Smaller values need the prefix-subset rule, so they are refused for now.
+- **31, headline m.** `headline_m` is 60, every prefix, until the rule in CT-5 §5.1 locks it. The subsets for smaller values are defined in CT-4 §4.1 and will be built with R4-Z4, so they are refused for now.
 
 ## Checks
 
-`python/tests/test_ct5_analysis.py` has 20 tests:
+`python/tests/test_ct5_analysis.py` has 23 tests:
 
 - **CT5-T07:** τ, effects, labels and regret against the known answers, plus cases worked by hand.
 - **CT5-T08:**

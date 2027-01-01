@@ -1,7 +1,9 @@
 # Harness-Probe: What Has Been Implemented So Far
 
 **Last updated:** 2027-01-02
-**State this page describes:** `main` at `4179ebc` (after PR #11), plus Zeeshan's `analysis` job on the branch `zeeshan/r2-analysis-job`
+**State this page describes:** `main` at `4179ebc` (after PR #11), plus two open branches of Zeeshan: the `analysis` job (`zeeshan/r2-analysis-job`, PR #12) and the decisions (`zeeshan/decisions`)
+
+**All open decisions were taken on 2027-01-02.** Zeeshan took them for every owner, because no teammate can review. They are in [DECISIONS.md](DECISIONS.md), with what still needs a measurement.
 
 This is the shared progress page for the whole team. It says what is built, how it was checked, and what is still open. It is not a contract: if it disagrees with [Contracts](Contracts/), the contract is right. Each person keeps a detailed page in their own folder, such as [Zeeshan/IMPLEMENTED_SO_FAR.md](Zeeshan/IMPLEMENTED_SO_FAR.md).
 
@@ -15,21 +17,23 @@ Each task below counts as 1 when done, as a fraction when partly done, and as 0 
 
 | Person | Own tasks in R0–R4 | Done | % |
 |---|---|---|---|
-| Zeeshan | 19 (+ handoff H12, done) | 11 | **58%** |
-| Sachin | 14 | 2.2 | **16%** |
-| Nikhil | 13 | 0.3 (early drafts by Sachin) | **2%** |
-| Namrata | 9 | 0 | **0%** |
-| Shared (`-A` tasks and gates) | 15 | 1 (R0-A1, repo layout) | **7%** |
-| **Whole team, R0–R4** | **70** | **14.5** | **about 21%** |
-| **Whole project, R0–R7** (R0–R4 taken as about 70% of all the work) | — | — | **about 14%** |
+| Zeeshan | 19 (+ handoff H12, done) | 11.7 | **62%** |
+| Sachin | 14 | 2.4 | **17%** |
+| Nikhil | 13 | 0.4 (early drafts by Sachin, prompt component list by Zeeshan) | **3%** |
+| Namrata | 9 | 1.7 (probe item definitions, by Zeeshan) | **19%** |
+| Shared (`-A` tasks and gates) | 15 | 2 (R0-A1, repo layout; R1-A1, derived rules confirmed) | **13%** |
+| **Whole team, R0–R4** | **70** | **18.2** | **about 26%** |
+| **Whole project, R0–R7** (R0–R4 taken as about 70% of all the work) | — | — | **about 18%** |
 
 How the numbers are counted:
 
-- **Zeeshan:** R0-Z1 to R0-Z8 (8), R2-Z1, R2-Z2 and R2-Z3 (3). R2-Z1 counts in full once the `analysis` job PR is merged; until then it is 0.8. H12 is a handoff, not a numbered task, so it is not counted.
-- **Sachin:** R0-S1 (0.8, no GPL ban yet), R0-S3 (1), R0-S5 (0.2, the client on `main` does not follow CT-3), and prototypes close to R2-S3 (0.1, the cache key does not follow the CTs) and R2-S5 (0.1).
-- **Nikhil:** Sachin's early versions of R2-N1 (0.1), R2-N2 (0.1) and R2-N5 (0.1). They were lowered on 2027-01-02 because the contract check below found that they use a different action format from CT-2 and have no loop rules. Nikhil owns these tasks and has to review or replace them.
+- **Zeeshan:** R0-Z1 to R0-Z8 (8), R2-Z1, R2-Z2 and R2-Z3 (3). R2-Z1 counts in full once the `analysis` job PR is merged; until then it is 0.8. R3-Z2 counts 0.7: the method and record format are written but not used yet. H12 is a handoff, not a numbered task, so it is not counted.
+- **Sachin:** R0-S1 (0.8, no GPL ban yet), R0-S3 (1), R0-S5 (0.2, the client on `main` does not follow CT-3), and prototypes close to R2-S3 (0.1, the cache key does not follow the CTs) and R2-S5 (0.1). R3-S1 counts 0.2: the gates and dependencies are decided, the files are not written.
+- **Nikhil:** Sachin's early versions of R2-N1 (0.1), R2-N2 (0.1) and R2-N5 (0.1). They were lowered on 2027-01-02 because the contract check below found that they use a different action format from CT-2 and have no loop rules. They have to be reviewed or replaced. R1-N2 counts 0.1: the component list is decided, the texts are not written.
+- **Namrata:** R0-M2 (1) and R1-M1 (0.7, because the definitions must still be compared with Master Specification §11).
+- The 3.7 tasks added on 2027-01-02 are **decisions and definitions, not code**.
 
-Zeeshan's own page uses effort-weighted units, so its numbers differ: 52% of R0–R4 and about 37% of the whole plan.
+Zeeshan's own page uses effort-weighted units, so its numbers differ: 54% of R0–R4 and about 38% of the whole plan.
 
 ## Overview
 
@@ -49,6 +53,8 @@ Zeeshan's own page uses effort-weighted units, so its numbers differ: 52% of R0�
 | Java ↔ Python hash parity (CT1-T10): the Java `GoldenVectorsTest` reads the shared `contracts/fixtures/ct1/golden_vectors.json` | **Pass** |
 | Python on `main` with PRs #8–#10: `pytest`, `ruff`, `mypy` | **Pass**: 276 passed, 20 skipped (the skipped tests need a real `llama-server`) |
 | Python with the `analysis` job (`zeeshan/r2-analysis-job`, 2027-01-02) | **Pass**: 286 passed, 20 skipped |
+| Python with the decisions (`zeeshan/decisions`, 2027-01-02) | **Pass**: 290 passed, 20 skipped |
+| Java `hp-contracts` tests on the edited golden vectors (`zeeshan/decisions`) | **Pass**, but on JDK 24 with the version rule skipped, because JDK 21 was not installed. The other modules were not run; no Java code changed |
 | Java client talking to the Python service | **Does not work on `main`**, see [Open issue 2](#2-the-java-client-on-main-cannot-talk-to-the-python-service) |
 
 There is no CI yet (`.github/workflows` does not exist). Every result above comes from running the checks by hand.
@@ -58,21 +64,22 @@ There is no CI yet (`.github/workflows` does not exist). Every result above come
 | Task | What it does | Status |
 |---|---|---|
 | R0-Z1 | `uv` project with the four packages, pytest, ruff, mypy | Done, on `main` |
-| R0-Z2 | CT-1 types, canonical JSON, hashes, shared golden vectors | Done, on `main`; a few rounding details need Sachin's agreement |
+| R0-Z2 | CT-1 types, canonical JSON, hashes, shared golden vectors | Done, on `main`; the rounding details were accepted on 2027-01-02 |
 | R0-Z3 | `hp_inference` service: auth, `X-HP-Contract`, error envelope, health, status, attach, detach, `/v1/generate` | Done, on `main` |
 | R0-Z4 | `MockLlamaServer`, a fake `llama-server` for tests | Done, on `main` |
 | R0-Z5 | `inference.yaml` (OpenAPI) and its drift test | Done, on `main` |
-| R0-Z6 | Tested against a real `llama-server` (build `b13368`); `configs/llama_cpp.lock` proposed | Done, on `main`; the lock needs approval |
-| R0-Z7 | `/v1/score` for probe P5 | Built and tested, on `main`; the keep-or-cut decision needs the T1–T5 checks from the Master Specification |
+| R0-Z6 | Tested against a real `llama-server` (build `b13368`); `configs/llama_cpp.lock` | Done, on `main`; the lock was accepted on 2027-01-02 |
+| R0-Z7 | `/v1/score` for probe P5 | Built and tested, on `main`; P5 is kept provisionally. T2 and T4 have not been run, because their wording is missing |
 | R2-Z2 | `hp_llmops`: GGUF reader, SHA-256 check (`MODEL_HASH_MISMATCH`), system-role check, VRAM estimate, readiness smoke | Done, on `main`; VRAM numbers provisional until Week 6 |
 | R2-Z1 | Jobs API: `generate_batch`, `analysis`, `model_verify`, `model_smoke`, event stream | Done. The `analysis` job is on `zeeshan/r2-analysis-job`, the rest is on `main`. The optional `bfcl_pilot` job belongs to R4-Z3 |
-| R0-Z8 | `configs/models.yaml`: 10 candidate models, 5 lineages, all Q4_K_M, SHA-256 from Hugging Face; checked against CT-1 §11.1 | Done, on `main` |
-| H12 (Z-4) | Synthetic CT-4 data: `contracts/fixtures/ct4/` with `schema.json`, a complete synthetic dataset, known answers and 23 invalid cases; record checks in `hp_analysis.records` | Done, on `main`; item metrics are placeholders until CT4-OP-2 |
-| R2-Z3 | Analysis skeleton: input checks, calibration (τ) and main analysis (Δ, intervals, labels), `units.parquet`, atomic `data/analysis/<analysis_id>/` with `analysis_manifest.json`; `python -m hp_analysis <config.json>`. All 72 units of the synthetic answers match | Done, on `main`; features provisional (CT4-OP-2, CT5-OP-1) |
+| R0-Z8 | `configs/models.yaml`: candidate models, all Q4_K_M, SHA-256 from Hugging Face; checked against CT-1 §11.1 | Done, on `main` with 10 models. `zeeshan/decisions` changes the list to 8 models in 5 lineages, a provisional 6 + 2 roster |
+| H12 (Z-4) | Synthetic CT-4 data: `contracts/fixtures/ct4/` with `schema.json`, a complete synthetic dataset, known answers and 23 invalid cases; record checks in `hp_analysis.records` | Done, on `main`; P5 values and names updated on `zeeshan/decisions` |
+| R2-Z3 | Analysis skeleton: input checks, calibration (τ) and main analysis (Δ, intervals, labels), `units.parquet`, atomic `data/analysis/<analysis_id>/` with `analysis_manifest.json`; `python -m hp_analysis <config.json>`. All 72 units of the synthetic answers match | Done, on `main`. `zeeshan/decisions` adds the P5 feature, the freeze check and the shared-request count |
+| R3-Z2 | Cross-machine consistency method and its record format (CT-4 §4.5) | Method written on `zeeshan/decisions`; `hp merge` does not exist yet |
 
-**Not started yet:** R3-Z1 (Week-6 benchmark, needs R0-S6), R3-Z2, R3-Z3 (`power_sim.py`), R3-Z4 (pre-registration), R4-Z1 to R4-Z4.
+**Not started yet:** R3-Z1 (Week-6 benchmark, needs R0-S6), R3-Z3 (`power_sim.py`), R3-Z4 (pre-registration), R4-Z1 to R4-Z4.
 
-Details: [Zeeshan/IMPLEMENTED_SO_FAR.md](Zeeshan/IMPLEMENTED_SO_FAR.md). Open decisions: [Zeeshan/NEEDS_APPROVAL.md](Zeeshan/NEEDS_APPROVAL.md). Measurements: [week2_smoke.md](week2_smoke.md), [p5_scoring.md](p5_scoring.md), [llmops_record.md](llmops_record.md), [jobs_record.md](jobs_record.md), [models_record.md](models_record.md), [synthetic_record.md](synthetic_record.md), [analysis_record.md](analysis_record.md).
+Details: [Zeeshan/IMPLEMENTED_SO_FAR.md](Zeeshan/IMPLEMENTED_SO_FAR.md). Decisions: [DECISIONS.md](DECISIONS.md), from [Zeeshan/NEEDS_APPROVAL.md](Zeeshan/NEEDS_APPROVAL.md). Measurements: [week2_smoke.md](week2_smoke.md), [p5_scoring.md](p5_scoring.md), [llmops_record.md](llmops_record.md), [jobs_record.md](jobs_record.md), [models_record.md](models_record.md), [synthetic_record.md](synthetic_record.md), [analysis_record.md](analysis_record.md).
 
 ## Sachin: Java side
 
@@ -159,17 +166,21 @@ Sachin's branch (up to `3775b62`) fixes every row of this table but is not on `m
 
 ### 3. For Java: shared CT-4 fixtures and the model registry
 
-- `contracts/fixtures/ct4/` holds `schema.json`, a synthetic dataset and `invalid_cases.json` for Java's export tests. The export manifest's field names are a proposal (item 25 in [Zeeshan/NEEDS_APPROVAL.md](Zeeshan/NEEDS_APPROVAL.md)).
-- `configs/models.yaml` holds 10 `candidate` entries. Java's config loader should accept `candidate` before the Week-9 roster lock (CT-1 §11.1).
+- `contracts/fixtures/ct4/` holds `schema.json`, a synthetic dataset and `invalid_cases.json` for Java's export tests. The export and the freeze manifest must use the field names of `synthetic/manifest.json` (CT-4 §4.5).
+- `configs/models.yaml` holds `candidate` entries only. Java's config loader should accept `candidate` before the Week-9 roster lock (CT-1 §11.1).
 
-### 4. For Java: the `analysis` job and the freeze location
+### 4. For Java: what the decisions of 2027-01-02 add
 
 - Java can now start an analysis with `POST /v1/jobs` and `type: analysis`: first `kind: calibration`, then `kind: main` with the `tau_analysis_id` of the calibration. See [jobs_record.md](jobs_record.md).
-- CT-3 §3.4 lets an analysis read only `data/parquet/`, but CT-4 §4.5 puts the freeze manifest in `data/freeze/MANIFEST.json`. The contracts do not say how an analysis learns that its data is frozen. Until that is agreed, every analysis started as a job records `dataset_frozen: false`, so its results cannot be reported. This must be settled before the Week-23 freeze (item 28 in [Zeeshan/NEEDS_APPROVAL.md](Zeeshan/NEEDS_APPROVAL.md)).
+- `hp freeze` writes `data/freeze/MANIFEST.json`. The analysis compares its checksums with `data/parquet/` and records `dataset_frozen: true` when they match.
+- Every `llama-server` launch needs the fixed arguments of CT-1 §12.4, and the launcher test must check them. Without them, Llama 3.2 gets a different prompt every day.
+- P5 requests must run one at a time, with nothing else on the server (CT-3 §3.3).
+- A command whose run ends `PAUSED` or `CANCELLED` exits with the new code 6 (CT-5 §5.3).
+- The gates and dependencies for the experiment files are in CT-1 §10.4, and the probe scoring is in CT-4 §4.1.
 
 ### 5. No reviews
 
-PRs #1 to #11 were all merged without a second team member's review, although the plan requires one.
+PRs #1 to #11 were all merged without a second team member's review. No teammate can review at the moment, so CT-1 §16.2 now says how a change may be merged without one. Such changes are recorded as not reviewed.
 
 ### 6. Stacked PRs
 

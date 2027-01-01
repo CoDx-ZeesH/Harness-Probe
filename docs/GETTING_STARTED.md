@@ -38,7 +38,7 @@ Think of a house:
 | What exact field, ID or error code do I use? | The contract (CT-1 for shared names) |
 | Who gives me the input I need, and when? | Master plan §4.1 (handoffs) and your plan's "Handoffs" section |
 | Who owns this component? | Master plan §3, or the register §5 |
-| Is this decided, or still open? | The contract's "Derived rules" and "Open items" sections. Dates are in master plan §9 |
+| Is this decided, or still open? | `DECISIONS.md`. It also lists what still needs a measurement |
 | What test proves my work is done? | Your plan's "Test checklist", and the contract's acceptance tests (named like `CT2-T01`) |
 | What is due this week? | Master plan §5 (phases R0–R7) and your plan's "Implementation sequence" |
 
@@ -49,7 +49,7 @@ Think of a house:
 3. **Check dependencies.** Is the input you need ready? If not, use the stand-in listed for it (for example `ScriptedInferenceStub`, `MockLlamaServer`, or synthetic Parquet in `contracts/fixtures/ct4/`).
 4. **Write the tests first** where a contract names them, so you know what "done" means.
 5. **Build** only what the contract and your plan describe.
-6. **Run CI locally**, then open a pull request. A second team member reviews it. Review is mandatory for `contracts/`, `hp-mech` and `hp-worlds`.
+6. **Run CI locally**, then open a pull request. A second team member reviews it. Review is mandatory for `contracts/`, `hp-mech` and `hp-worlds`. While no teammate can review, the rule in CT-1 §16.2 applies.
 7. **Integrate** at the checkpoint named in your plan (IC-0, IC-1, W6 Core Gate, IC-2 and so on).
 8. **Mark it done** only when it meets the definition of done in master plan §13.
 
