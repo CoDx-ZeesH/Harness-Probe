@@ -3,6 +3,6 @@ schema_version: 1
 temperature: 0.0
 top_p: 1.0
 top_k: 0
-max_tokens: null        # set by the Week-6 benchmark (OD-4)
+max_tokens: null        # set by the Week-6 benchmark with the OD-4 rule (CT-1 17)
 seed_policy: task_seed
 extra: {}

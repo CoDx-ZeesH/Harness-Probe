@@ -1,4 +1,5 @@
-# Proposed by R0-Z6 (docs/week2_smoke.md). Final after P5ScoringTest (R0-Z7) and team approval.
+# Decided 2027-01-02 (docs/DECISIONS.md). Measured in R0-Z6 (docs/week2_smoke.md).
+# Every launch also uses the fixed arguments of CT-1 12.4.
 # Fields: CT-1 12.3. version_string is the first line `llama-server --version` prints, on stderr.
 schema_version: 1
 release_tag: "b13368"

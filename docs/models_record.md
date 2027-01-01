@@ -1,6 +1,6 @@
 # Candidate Models Record (R0-Z8)
 
-**Date:** 2026-12-24. **Run by:** Zeeshan. **Status:** candidate list committed in [configs/models.yaml](../configs/models.yaml). The Week-6 benchmark (R3-Z1) narrows it, and the 6 + 2 roster is locked in Week 9 (R4-Z1).
+**Date:** 2026-12-24. **Run by:** Zeeshan. **Status:** candidate list committed in [configs/models.yaml](../configs/models.yaml). The Week-6 benchmark (R3-Z1) checks it, and the 6 + 2 roster is locked in Week 9 (R4-Z1). **Changed on 2027-01-02:** four models were removed and two added, see "Changes on 2027-01-02".
 
 ## How the list was chosen
 
@@ -29,14 +29,48 @@ The first 16–32 MiB of each file (the GGUF header) were downloaded with an HTT
 | `smollm3_3b` | smollm3 | 36 | 4 × 128 | 65,536 | 1,827 | 2,176 | Yes | Yes |
 | `phi4_mini` | phi3 | 32 | 8 × 128 | 131,072 | 2,376 | 2,963 | Yes | No |
 
-All ten fit in 6 GB by this estimate, the largest at about 3.0 GB. The estimate leaves out llama.cpp's compute buffers, which grow with model size, so the Week-6 benchmark must measure each model (open item 17). The Gemma 3 KV figure is an upper bound, because Gemma 3 uses a sliding window on most layers.
+All ten fit in 6 GB by this estimate, the largest at about 3.0 GB. The estimate leaves out llama.cpp's compute buffers, which grow with model size, so the Week-6 benchmark must measure each model (rule in [DECISIONS.md](DECISIONS.md)). The Gemma 3 KV figure is an upper bound, because Gemma 3 uses a sliding window on most layers.
 
 ## What the checks found
 
 1. **A bug in R2-Z2, fixed.** SmolLM3's chat template uses `{% generation %}`, a Hugging Face tag that marks assistant text for training. `supports_system_role` failed on it. The tag is now rendered as plain text, as Hugging Face `transformers` does, and a test covers it.
-2. **Gemma 3 folds the system text itself.** Its template puts the system text at the start of the first user message, joined by a blank line. The check reports `supports_system_role = true`, so Java's `RoleFoldAdapter` would not fold, and the separator is the template's `\n\n`, not `role_fold_separator`. See open item 16.
-3. **Four candidates think by default.** Qwen3 0.6 B, 1.7 B and 4 B, and SmolLM3, write a reasoning section before the answer unless thinking is turned off. The service keeps that text in the reply (`reasoning_format: none`, R0-Z6), so `OutputParser` would see it. CT-3 has no request field to turn thinking off. See open item 20.
-4. **SmolLM3 puts the date in every prompt.** Its template adds "Today Date: …" to the system message, so the same messages build a different prompt on a different day. See open item 21.
+2. **Gemma 3 folds the system text itself.** Its template puts the system text at the start of the first user message, joined by a blank line. The check reports `supports_system_role = true`, so Java's `RoleFoldAdapter` would not fold, and the separator is the template's `\n\n`, not `role_fold_separator`. Accepted on 2027-01-02.
+3. **Four candidates think by default.** Qwen3 0.6 B, 1.7 B and 4 B, and SmolLM3, write a reasoning section before the answer unless thinking is turned off. The service keeps that text in the reply (`reasoning_format: none`, R0-Z6), so `OutputParser` would see it. CT-3 has no request field to turn thinking off. Those four were removed on 2027-01-02.
+4. **SmolLM3 puts the date in every prompt.** Its template adds "Today Date: …" to the system message, so the same messages build a different prompt on a different day. **Correction (2027-01-02): both Llama 3.2 models do the same**, which this check had missed.
+
+## Changes on 2027-01-02
+
+Tested on build `b13368` with `--no-cache-prompt --min-p 0`. Qwen3 0.6B was downloaded (its SHA-256 matched `models.yaml`) and run. For the other models the real chat template was taken from the file header and rendered by `llama-server` through `/apply-template`, with Qwen3 0.6B as the loaded model. Qwen3 1.7B, Qwen3 4B, Gemma 3 4B and the two new models were not rendered this way.
+
+**Today's date in the prompt**
+
+| Template | Default | With `--chat-template-kwargs {"date_string":"26 Jul 2024"}` |
+|---|---|---|
+| `llama3_2_1b`, `llama3_2_3b` | `Today Date: 02 Jan 2027` | `Today Date: 26 Jul 2024`, always |
+| `smollm3_3b` | `Today Date: 02 January 2027` | Unchanged. The template has no override |
+| `qwen3_4b_instruct_2507`, `gemma3_1b`, `phi4_mini` | No date | Same prompt as without it |
+
+Every launch now uses this argument (CT-1 §12.4).
+
+**Thinking, on Qwen3 0.6B**
+
+| Setting | Free reply | Reply with `json_schema` |
+|---|---|---|
+| Default | Thinks. Cut at 300 tokens before it answered | No thinking, valid JSON |
+| `--reasoning off`, or `enable_thinking: false` | Starts with an empty `<think></think>` block | **HTTP 400**: "Unexpected empty grammar stack after accepting piece: <think>" |
+
+With thinking on, only the unconstrained arm of the Decoding comparison thinks. With thinking off, the constrained arm cannot run. So `qwen3_0_6b`, `qwen3_1_7b`, `qwen3_4b` and `smollm3_3b` were removed. Only Qwen3 0.6B was run; the other three were removed because their templates work the same way.
+
+**Added:** two non-thinking models, so that six primary and two reserve models remain. Only the headers were read, with the same checks as above. Neither template has a date or a thinking section.
+
+| `model_id` | Architecture | Layers | KV heads × head size | Trained context | File (MiB) | VRAM estimate (MiB) | System role | Thinks by default |
+|---|---|---|---|---|---|---|---|---|
+| `smollm2_1_7b` | llama | 24 | 32 × 64 | 8,192 | 1,007 | 1,866 | Yes | No |
+| `qwen2_5_1_5b` | qwen2 | 28 | 2 × 128 | 32,768 | 1,066 | 1,228 | Yes | No |
+
+Both are one generation older than the original choice.
+
+**Provisional roster.** Primary: `qwen3_4b_instruct_2507`, `llama3_2_1b`, `llama3_2_3b`, `gemma3_1b`, `gemma3_4b`, `phi4_mini`. Reserve: `smollm2_1_7b`, `qwen2_5_1_5b`.
 
 ## How to repeat the checks
 

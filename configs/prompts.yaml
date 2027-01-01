@@ -1,5 +1,6 @@
 # Placeholder. Authored and frozen by Nikhil in task R1-N2.
 # Mandatory components (CT-1 8.2): system_prompt, format_rules, schema_b_syntax,
-# parse_error_message, role_fold_separator.
+# parse_error_message, role_fold_separator, tool_result_wrapper, parse_error_wrapper.
+# This list is complete (CT-1 OD-6, decided 2027-01-02). The texts are still to be written.
 schema_version: 1
 components: {}
