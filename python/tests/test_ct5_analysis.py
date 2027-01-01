@@ -12,7 +12,7 @@ import pyarrow.compute as pc
 import pyarrow.parquet as pq
 import pytest
 
-from hp_analysis import effects, outputs
+from hp_analysis import effects, location, outputs
 from hp_analysis.inputs import AnalysisError
 from hp_analysis.run import AnalysisConfig, AnalysisResult, run_analysis
 
@@ -415,4 +415,4 @@ def test_subprocess_entry(tmp_path: Path) -> None:
 def test_new_analysis_id_format() -> None:
     import re
 
-    assert re.fullmatch(r"an-[0-9]{8}-[0-9]{6}-[0-9a-f]{6}", outputs.new_analysis_id())
+    assert re.fullmatch(r"an-[0-9]{8}-[0-9]{6}-[0-9a-f]{6}", location.new_analysis_id())

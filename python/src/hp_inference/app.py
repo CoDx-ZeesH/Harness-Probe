@@ -29,9 +29,9 @@ Java to Python API of Harness-Probe (CT-3). OpenAPI v0, not yet frozen.
 
 - `/v1/score` is kept only if `P5ScoringTest` passes (R0-Z7). The decision is pending; if P5 is
   cut, the path is removed from this file.
-- Jobs: `generate_batch`, `model_verify` and `model_smoke` are implemented. `analysis` and
-  `bfcl_pilot` are added with `hp_analysis` and `hp_bfcl`. One job runs at a time; job records
-  and events are kept in memory while the service runs.
+- Jobs: `generate_batch`, `analysis`, `model_verify` and `model_smoke` are implemented.
+  `bfcl_pilot` is added with `hp_bfcl`. One job runs at a time; job records and events are kept
+  in memory while the service runs.
 - Prediction and BFCL endpoints are added when they are implemented.
 - The token is checked before the contract version, and both before the request itself.
 - A missing or malformed `request_id`, or an unknown request field, is `BAD_REQUEST`.

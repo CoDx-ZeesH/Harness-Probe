@@ -92,6 +92,7 @@ def test_ct3_t01_requests_are_closed_and_responses_are_open() -> None:
         "ScoreSampling",
         "GenerateBatchJob",
         "BatchItem",
+        "AnalysisJob",
         "ModelVerifyJob",
         "ModelSmokeJob",
         "CancelJobRequest",

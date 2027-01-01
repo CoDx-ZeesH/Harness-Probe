@@ -20,6 +20,9 @@ type ErrorCode = Literal[
     "INTERNAL_ERROR",
 ]
 
+# Codes of a failed `analysis` job (CT-5 section 6). Never the code of an HTTP error response.
+type AnalysisErrorCode = Literal["ANL_INPUT_INVALID", "ANL_TAU_NOT_LOCKED"]
+
 
 class ErrorSpec(NamedTuple):
     http_status: int

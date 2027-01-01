@@ -1,6 +1,6 @@
 # Analysis Skeleton Record (R2-Z3)
 
-**Date:** 2026-12-24. **Built by:** Zeeshan. **Status:** built and tested on the synthetic data (H12). Two parts are provisional, the Q aggregation (CT4-OP-2) and the P5 feature (CT5-OP-1), and the analysis job is not yet wired into the jobs API.
+**Date:** 2026-12-24. **Built by:** Zeeshan. **Status:** built and tested on the synthetic data (H12). Two parts are provisional: the Q aggregation (CT4-OP-2) and the P5 feature (CT5-OP-1). Since 2027-01-02 it also runs as the `analysis` job, see [jobs_record.md](jobs_record.md).
 
 The analysis reads the Parquet exports, checks them, and computes the noise floor τ, the effect Δ of every unit, its label and interval. It writes `units.parquet` and `analysis_manifest.json` atomically. The rules are CT-5 §5.1 and the Implementation plan C2 and C3.
 
@@ -13,7 +13,7 @@ The analysis reads the Parquet exports, checks them, and computes the noise floo
 | Features | `hp_analysis/features.py` | Unit features `f_p(u)` and the tokens behind ρ (`probe_tokens`, `rollout_tokens`) |
 | Outputs | `hp_analysis/outputs.py` | Writes into `.tmp-<analysis_id>/` and renames to `<analysis_id>/` only when complete |
 | Run | `hp_analysis/run.py` | The calibration and main analyses, and the manifest |
-| Entry | `hp_analysis/__main__.py` | `python -m hp_analysis <config.json>`. Exits 0, or 4 for an analysis error (CT-5 §5.3) |
+| Entry | `hp_analysis/__main__.py` | `python -m hp_analysis <config.json> [<analysis_id>]`. Exits 0, or 4 for an analysis error (CT-5 §5.3) |
 
 ## How an analysis runs
 
@@ -43,7 +43,7 @@ The analysis reads the Parquet exports, checks them, and computes the noise floo
 These are items 27 to 31 in [Zeeshan/NEEDS_APPROVAL.md](Zeeshan/NEEDS_APPROVAL.md):
 
 - **27, the analysis configuration and the τ lock.** CT-3 leaves the `analysis` job input open. The configuration has `kind`, `roster`, `dataset_location`, `analysis_root`, `tau_analysis_id`, `seed`, `bootstrap_draws`, `headline_m` and `splits`. Java passes the primary roster, because Python never reads `models.yaml` (CT-1 D-4). A calibration analysis locks its τ.
-- **28, frozen detection.** A dataset is frozen when its directory holds `MANIFEST.json` from `hp freeze`, matched by exact name.
+- **28, frozen detection.** A dataset is frozen when its directory holds `MANIFEST.json` from `hp freeze`, matched by exact name. **This does not fit the contract layout:** CT-4 §4.5 writes that file to `data/freeze/`, while the analysis reads `data/parquet/`. As it stands, a job always records `dataset_frozen: false`. Needs a decision with Sachin.
 - **29, provisional features.** Q is the mean item value until CT4-OP-2 defines it. The P5 feature is not written, and `p5_available` is `false`, until CT5-OP-1 names it. `p5_rows_present` in the configuration says whether P5 rows exist.
 - **30, bootstrap details** (for `prereg.md`, Z-2):
   - the 95% interval is the 2.5th and 97.5th percentiles with linear interpolation;
@@ -72,5 +72,4 @@ Removing the paired-task check on purpose made its test fail.
 
 ## Not yet done
 
-- **The job:** the `analysis` job in the jobs API (R2-Z1). It will start `python -m hp_analysis` as a subprocess, one at a time, and kill it on cancel.
 - **Later tables (R4-Z4):** baselines, predictors, splits, `predictions.parquet`, `evaluations.parquet`, `interactions.parquet`, `cost_ablation.parquet`, the S4 units and `qa_summary.json`.
