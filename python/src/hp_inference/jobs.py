@@ -5,25 +5,35 @@ Implementer-defined choices, also stated in ``inference.yaml``:
 - One job runs at a time, in submission order. Other jobs wait in ``queued``.
 - Job records and their events are kept in memory for the life of the service process.
 - ``generate_batch`` items wait for a free slot instead of returning ``BUSY``.
+- ``analysis`` lists at most ``MAX_FINDINGS`` input findings as log events.
 """
 
 import asyncio
+import json
 import logging
+import subprocess
+import sys
+import tempfile
 import uuid
 from collections.abc import AsyncIterator, Callable, Coroutine
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
+from hp_analysis.location import new_analysis_id, remove_analysis
 from hp_inference.contract_types import now_timestamp
-from hp_inference.errors import ApiError
+from hp_inference.errors import AnalysisErrorCode, ApiError
 from hp_inference.models import (
+    AnalysisJob,
+    AnalysisResult,
     BatchItemResult,
     GenerateBatchJob,
     GenerateBatchResult,
     GenerateRequest,
     GgufInfo,
     JobError,
+    JobFailure,
     JobProgress,
     JobRequest,
     JobState,
@@ -41,6 +51,10 @@ from hp_inference.settings import Settings
 from hp_llmops import gguf, sha, smoke, system_role, vram
 
 log = logging.getLogger("hp_inference.jobs")
+
+MAX_FINDINGS = 100
+# Exit code of `python -m hp_analysis` for an ANL_* error, which it prints (CT-5 section 5.3).
+_ANALYSIS_REFUSED = 4
 
 FINISHED: frozenset[JobState] = frozenset({"succeeded", "failed", "cancelled"})
 # Forward-only transitions (derived rule 6.7).
@@ -60,18 +74,27 @@ class JobEvent:
     payload: dict[str, Any]
 
 
-type Result = GenerateBatchResult | ModelVerifyResult | ModelSmokeResult
+type Result = GenerateBatchResult | AnalysisResult | ModelVerifyResult | ModelSmokeResult
+
+
+class AnalysisRefused(Exception):
+    """The analysis stopped with a CT-5 code, which is not an API error code."""
+
+    def __init__(self, code: AnalysisErrorCode, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
 
 
 @dataclass
 class Job:
     job_id: str
-    request: GenerateBatchJob | ModelVerifyJob | ModelSmokeJob
+    request: GenerateBatchJob | AnalysisJob | ModelVerifyJob | ModelSmokeJob
     created_at: str
     state: JobState = "queued"
     started_at: str | None = None
     finished_at: str | None = None
-    error: JobError | None = None
+    error: JobFailure | None = None
     done: int = 0
     total: int = 0
     events: list[JobEvent] = field(default_factory=list)
@@ -104,7 +127,7 @@ class Job:
             self.events.append(event)
             self.changed.notify_all()
 
-    async def move(self, state: JobState, error: ApiError | None = None) -> None:
+    async def move(self, state: JobState, error: ApiError | AnalysisRefused | None = None) -> None:
         if state not in _NEXT.get(self.state, frozenset()):
             raise AssertionError(f"job {self.job_id}: {self.state} -> {state} is not allowed")
         self.state = state
@@ -114,7 +137,7 @@ class Job:
             self.finished_at = now_timestamp()
         payload: dict[str, Any] = {"state": state}
         if error is not None:
-            self.error = JobError(code=error.code, message=error.message)
+            self.error = JobFailure(code=error.code, message=error.message)
             payload["error"] = self.error.model_dump()
         await self.emit("state", payload)
 
@@ -172,9 +195,12 @@ class JobRunner:
             await asyncio.wait([job.task])
 
     async def aclose(self) -> None:
-        for job in self._jobs.values():
-            if job.task is not None:
-                job.task.cancel()
+        tasks = [j.task for j in self._jobs.values() if j.task is not None and not j.task.done()]
+        for task in tasks:
+            task.cancel()
+        if tasks:
+            # A running analysis stops its subprocess here.
+            await asyncio.wait(tasks)
         if self._worker is not None:
             self._worker.cancel()
 
@@ -190,6 +216,7 @@ class JobRunner:
         await job.move("running")
         steps: dict[str, Callable[[Job], Coroutine[Any, Any, Result]]] = {
             "generate_batch": self._generate_batch,
+            "analysis": self._analysis,
             "model_verify": self._model_verify,
             "model_smoke": self._model_smoke,
         }
@@ -199,7 +226,7 @@ class JobRunner:
             job.result = self._partial(job)
             await job.move("cancelled")
             return
-        except ApiError as exc:
+        except (ApiError, AnalysisRefused) as exc:
             job.result = self._partial(job)
             await job.move("failed", exc)
             return
@@ -270,6 +297,46 @@ class JobRunner:
         if fatal:
             raise fatal[0]
         return _batch_result(job)
+
+    # analysis
+
+    async def _analysis(self, job: Job) -> Result:
+        """Run ``hp_analysis`` in a subprocess (CT-3 section 3.4). Cancelling stops it and leaves
+        no directory, even if the analysis had just completed."""
+        request = job.request
+        assert isinstance(request, AnalysisJob)
+        analysis_id = new_analysis_id()
+        root = self._settings.data_dir / "analysis"
+        config = {
+            "kind": request.kind,
+            "roster": request.roster,
+            "dataset_location": str(self._settings.data_dir / "parquet"),
+            "freeze_manifest": str(self._settings.data_dir / "freeze" / "MANIFEST.json"),
+            "analysis_root": str(root),
+            "tau_analysis_id": request.tau_analysis_id,
+        }
+        try:
+            await job.emit("log", {"message": f"analysis {analysis_id} ({request.kind})"})
+            code, stdout, stderr = await _run_analysis(config, analysis_id)
+            if code == _ANALYSIS_REFUSED:
+                refusal = json.loads(stdout)
+                findings = refusal["findings"]
+                for finding in findings[:MAX_FINDINGS]:
+                    message = f"{finding['code']} {finding['dataset']}: {finding['detail']}"
+                    await job.emit("log", {"message": message})
+                if len(findings) > MAX_FINDINGS:
+                    more = len(findings) - MAX_FINDINGS
+                    await job.emit("log", {"message": f"{more} more findings"})
+                raise AnalysisRefused(refusal["code"], refusal["message"])
+            if code != 0:
+                log.error("analysis %s: exit code %d\n%s", analysis_id, code, stderr)
+                raise ApiError("INTERNAL_ERROR", "The analysis stopped with an unexpected defect")
+            job.done = 1
+            await job.progress()
+        except asyncio.CancelledError:
+            remove_analysis(root, analysis_id)
+            raise
+        return AnalysisResult(type="analysis", analysis_id=analysis_id, manifest=json.loads(stdout))
 
     # model_verify and model_smoke
 
@@ -365,6 +432,31 @@ class JobRunner:
         )
 
 
+async def _run_analysis(config: dict[str, Any], analysis_id: str) -> tuple[int, str, str]:
+    """Exit code, stdout and stderr. When cancelled, the process has ended before this returns."""
+    with tempfile.TemporaryDirectory(prefix="hp-analysis-") as folder:
+        path = Path(folder) / "config.json"
+        path.write_text(json.dumps(config), encoding="utf-8")
+        process = subprocess.Popen(
+            [sys.executable, "-m", "hp_analysis", str(path), analysis_id],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        # Leaving the pool waits until the output closes. In a Windows virtual environment
+        # python.exe is a launcher, so that is when the real process has ended.
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            try:
+                out, err = await asyncio.wrap_future(pool.submit(process.communicate))
+            except asyncio.CancelledError:
+                process.kill()
+                raise
+        return process.returncode, out, err
+
+
 def _batch_result(job: Job, offset: int = 0, limit: int | None = None) -> GenerateBatchResult:
     request = job.request
     assert isinstance(request, GenerateBatchJob)
@@ -382,7 +474,7 @@ def _batch_result(job: Job, offset: int = 0, limit: int | None = None) -> Genera
 
 def result_page(job: Job, offset: int, limit: int) -> Result:
     """``BAD_REQUEST`` for an unfinished job (CT-3 section 3.4), and for a finished job that has
-    no result: a ``model_verify`` or ``model_smoke`` job that failed or was cancelled."""
+    no result: any other type of job that failed or was cancelled."""
     if not job.finished:
         raise ApiError("BAD_REQUEST", f"The job is {job.state}: it has no result yet")
     if isinstance(job.request, GenerateBatchJob):

@@ -7,7 +7,7 @@ These fixtures are shared by the Java export tests and the Python analysis tests
 | `schema.json` | The CT-4 datasets as data: columns, logical types, nullability, enums, identifier formats, keys, probe configurations and derived-row sources |
 | `synthetic/episodes.parquet`, `synthetic/probes.parquet` | A complete synthetic core dataset: 6 models × 4 worlds, with EXP-2, EXP-3, EXP-4 and EXP-5 |
 | `synthetic/manifest.json` | The export manifest: file SHA-256 values and row counts, run IDs, `comparability_key` per model, `prompts_sha256`, execution modes |
-| `synthetic/answers.json` | Known answers: τ, Δ, labels, regret, interaction and provisional features |
+| `synthetic/answers.json` | Known answers: τ, Δ, labels, regret, interaction and features |
 | `invalid_cases.json` | Invalid fixtures for CT4-T01, written as edits to the valid dataset, each with the codes it must produce |
 
 ## For Java (Sachin)
@@ -15,7 +15,7 @@ These fixtures are shared by the Java export tests and the Python analysis tests
 - **Export checks:** a real export should pass the same checks as `synthetic/`. Load `schema.json` and check the exported columns, nullability and enums against it.
 - **Logical types:** types in `schema.json` are logical. Any integer type is an `integer`, and a `timestamp` is any UTC timestamp whose values are whole milliseconds, so DuckDB's microsecond timestamps pass.
 - **Invalid fixtures:** each case in `invalid_cases.json` is one edit to a copy of a valid table. Apply it and expect exactly the listed codes.
-- **Manifest field names:** these are implementer-defined (CT-4 §4.5). The names in `synthetic/manifest.json` are a proposal. If the Java export uses other names, tell Zeeshan and the generator will follow them.
+- **Manifest field names:** use the names in `synthetic/manifest.json`, also for the freeze manifest `data/freeze/MANIFEST.json` (CT-4 §4.5, decided 2027-01-02).
 
 ## Regenerating
 
@@ -30,4 +30,4 @@ The output is deterministic. A test fails if the committed files differ from wha
 
 Every row has `machine_id = synthetic` and a `git_commit` of 40 zeros. The rows say `execution_mode = real_inference` only so that analysis accepts them (CT-5 §5.1 rejects mock rows). Never merge them with collected data.
 
-Probe `metric_name` values and item values are placeholders until the item scoring definitions exist (CT4-OP-2, Namrata).
+Probe `metric_name` values follow the item definitions in CT-4 §4.1. The values are made up, and P1 to P4 do not share replies here as they do in real data.

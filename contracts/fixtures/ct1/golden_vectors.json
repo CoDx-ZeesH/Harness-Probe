@@ -1,9 +1,9 @@
 {
-  "description": "CT-1 golden vectors shared by the Java and Python suites (CT1-T01, T08, T10, T15). Every vector is provisional until agreed with Sachin. Values are illustrative, not project settings.",
+  "description": "CT-1 golden vectors shared by the Java and Python suites (CT1-T01, T08, T10, T15). Every vector was decided on 2027-01-02 (docs/DECISIONS.md). Values are illustrative, not project settings.",
   "canonical_json": [
     {
       "id": "empty_object",
-      "status": "provisional",
+      "status": "decided",
       "covers": "7.3 rule 1",
       "input": {},
       "canonical": "{}",
@@ -11,7 +11,7 @@
     },
     {
       "id": "nested_key_order",
-      "status": "provisional",
+      "status": "decided",
       "covers": "rules 2-4; arrays keep their order",
       "input": {
         "b": {
@@ -30,7 +30,7 @@
     },
     {
       "id": "integers",
-      "status": "provisional",
+      "status": "decided",
       "covers": "rule 3; beyond double precision",
       "input": [
         0,
@@ -42,7 +42,7 @@
     },
     {
       "id": "non_ascii_unescaped",
-      "status": "provisional",
+      "status": "decided",
       "covers": "rule 6: no \\u for characters that can be written directly",
       "input": {
         "k": "h\u00e9llo \u0928\u092e \ud83d\ude00 \u2028 \u007f /"
@@ -52,7 +52,7 @@
     },
     {
       "id": "short_escapes",
-      "status": "provisional",
+      "status": "decided",
       "covers": "rule 6",
       "input": "\"\\\b\f\n\r\t",
       "canonical": "\"\\\"\\\\\\b\\f\\n\\r\\t\"",
@@ -60,15 +60,15 @@
     },
     {
       "id": "control_hex_lowercase",
-      "status": "provisional",
-      "covers": "PROPOSAL: lowercase hex; CT-1 does not state the case",
+      "status": "decided",
+      "covers": "Decided 2027-01-02: lowercase hex; CT-1 does not state the case",
       "input": "\u0000\u001f",
       "canonical": "\"\\u0000\\u001f\"",
       "sha256": "3d27e9c838c2725b91760feaf1456b36aa570a6f3001dae7c8ad772f48429228"
     },
     {
       "id": "code_point_key_order",
-      "status": "provisional",
+      "status": "decided",
       "covers": "rule 2: U+FF5E before U+1F600; UTF-16 order would reverse them",
       "input": {
         "\ud83d\ude00": 1,
@@ -80,47 +80,47 @@
   ],
   "canonical_decimal": [
     {
-      "status": "provisional",
+      "status": "decided",
       "input": 0.0,
       "encoded": "0.000000"
     },
     {
-      "status": "provisional",
+      "status": "decided",
       "input": 1.0,
       "encoded": "1.000000"
     },
     {
-      "status": "provisional",
+      "status": "decided",
       "input": 1,
       "encoded": "1.000000"
     },
     {
-      "status": "provisional",
+      "status": "decided",
       "input": 0.8,
       "encoded": "0.800000"
     },
     {
-      "status": "provisional",
+      "status": "decided",
       "input": 1e-06,
       "encoded": "0.000001"
     },
     {
-      "status": "provisional",
+      "status": "decided",
       "input": -0.0,
       "encoded": "0.000000"
     }
   ],
   "canonical_decimal_rejected": [
     {
-      "status": "provisional",
+      "status": "decided",
       "input": 0.1234567,
-      "covers": "PROPOSAL: reject more than six digits, never round"
+      "covers": "Decided 2027-01-02: reject more than six digits, never round"
     }
   ],
   "prompts_sha256": [
     {
       "id": "two_components",
-      "status": "provisional",
+      "status": "decided",
       "covers": "8.3",
       "input": {
         "system_prompt": "Be exact.",
@@ -131,7 +131,7 @@
     },
     {
       "id": "added_component",
-      "status": "provisional",
+      "status": "decided",
       "covers": "8.3: a newly added component is covered",
       "input": {
         "system_prompt": "Be exact.",
@@ -145,7 +145,7 @@
   "comparability_key": [
     {
       "id": "base",
-      "status": "provisional",
+      "status": "decided",
       "covers": "7.2",
       "input": {
         "model_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
@@ -169,7 +169,7 @@
     },
     {
       "id": "temperature_changed",
-      "status": "provisional",
+      "status": "decided",
       "covers": "decimal encoding",
       "input": {
         "model_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
@@ -193,7 +193,7 @@
     },
     {
       "id": "ctx_changed",
-      "status": "provisional",
+      "status": "decided",
       "covers": "listed input",
       "input": {
         "model_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
@@ -217,7 +217,7 @@
     },
     {
       "id": "flash_attn_changed",
-      "status": "provisional",
+      "status": "decided",
       "covers": "listed input",
       "input": {
         "model_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
@@ -241,7 +241,7 @@
     },
     {
       "id": "extra_values",
-      "status": "provisional",
+      "status": "decided",
       "covers": "rule 5",
       "input": {
         "model_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
@@ -269,8 +269,8 @@
     },
     {
       "id": "extra_null",
-      "status": "provisional",
-      "covers": "PROPOSAL: null is distinct from {}",
+      "status": "decided",
+      "covers": "Decided 2027-01-02: null is distinct from {}",
       "input": {
         "model_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
         "prompts_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
@@ -295,7 +295,7 @@
   "episode_id": [
     {
       "id": "w1_eval_007",
-      "status": "provisional",
+      "status": "decided",
       "covers": "4.1",
       "input": {
         "model_id": "model_a",
@@ -310,7 +310,7 @@
     }
   ],
   "enums": {
-    "status": "provisional",
+    "status": "decided",
     "split": [
       "calib",
       "probe",
@@ -363,7 +363,7 @@
     ]
   },
   "identifiers": {
-    "status": "provisional",
+    "status": "decided",
     "exp_id": {
       "valid": [
         "EXP-0",

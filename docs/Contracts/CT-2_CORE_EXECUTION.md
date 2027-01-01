@@ -2,7 +2,7 @@
 
 **Project:** Harness-Probe (28_CS_4G_17) · **Baseline:** 1.0 · **Document date:** 18 December 2026
 **Contract:** CT-2 (Priority P1) · **Contract major version:** 1 (`X-HP-Contract: 1`) · **Depends on:** CT-1
-**Document status:** Decisions C2-D-1 to C2-D-6 are **frozen**. Rules in Section 12 are **derived** and await Nikhil's confirmation. Items in Section 13 are **OPEN**.
+**Document status:** Decisions C2-D-1 to C2-D-6 are **frozen**. The derived rules in Section 12 were confirmed, and the items in Section 13 decided, on 2027-01-02.
 
 ---
 
@@ -23,7 +23,7 @@ This is the developer-facing contract for how worlds, tools, the harness mechani
 - **Frozen:** confirmed decision. May change only through change control (§14).
 - **Derived:** follows from the Master Specification, `ARCHITECTURE.md` or CT-1 but was not explicitly confirmed. Listed in §12.
 - **Implementer-defined:** the contract fixes the requirement and the tests. The owner chooses the exact form (§11).
-- **OPEN:** not decided. Do not implement against it (§13).
+- **OPEN:** not decided. No item has this status since 2027-01-02 (§13).
 
 ---
 
@@ -39,7 +39,7 @@ This is the developer-facing contract for how worlds, tools, the harness mechani
 | C2-D-6 | Exact schemas are decided by the implementing owner. This contract fixes the information, behaviour, responsibilities and tests. | §11 |
 
 **Closed CT-1 item:** C2-D-5 closes CT-1 OD-1 (`failure_reason` set and precedence).
-**Contribution to CT-1 OD-6:** the prompt components that CT-2 requires beyond those listed in CT-1 §8.2 are stated in §6.6. The complete list remains Nikhil's, due before Week 4.
+**Contribution to CT-1 OD-6:** the prompt components that CT-2 requires beyond those listed in CT-1 §8.2 are stated in §6.6. The complete list is in CT-1 §8.2 (decided 2027-01-02).
 
 ---
 
@@ -90,7 +90,7 @@ This is the developer-facing contract for how worlds, tools, the harness mechani
 
 - World owners author their world's specification and tasks. Nikhil maintains this contract and the shared engine pieces.
 - Zeeshan approves cross-component decisions. Approval does not replace technical review.
-- Any change to `contracts/`, `hp-mech` or `hp-worlds` requires review by a second team member.
+- Any change to `contracts/`, `hp-mech` or `hp-worlds` requires review by a second team member. While no teammate can review, the rule in CT-1 §16.2 applies.
 
 ---
 
@@ -132,11 +132,12 @@ This is the developer-facing contract for how worlds, tools, the harness mechani
 | `w2_calendar` | `CalendarEnv` | Core | 130 | 7 |
 | `w3_inventory` | `InventoryEnv` | Core | 130 | 8 |
 | `w4_ledger` | `LedgerEnv` | Core | 130 | 6 |
-| `ood_hospital` | `OodHospitalEnv` | S4 | 50 | Set by the world owner |
-| `ood_smarthome` | `OodSmartHomeEnv` | S4 | 50 | Set by the world owner |
+| `ood_hospital` | `OodHospitalEnv` | S4 | 50 | 6 to 8, set by the world owner |
+| `ood_smarthome` | `OodSmartHomeEnv` | S4 | 50 | 6 to 8, set by the world owner |
 
 - All worlds are deterministic, in-memory and contain no external calls.
 - The tool lists in the Master Specification are short summaries and do not always add up to the stated counts. The authoritative tool inventory of each world is its world specification (§4.2).
+- World data, tool names and gold calls use ASCII characters only, because a character split across tokens cannot be scored by P5 (decided 2027-01-02).
 - S4 worlds are external evaluation only (CT-1 D-2). Their tasks all use `split = s4`.
 
 ### 4.2 World specification
@@ -208,7 +209,7 @@ Consequences, with `T = 10`:
 - Each template has exactly one tier. The number of templates per tier is chosen by the world owner.
 - At least 25 of the 60 `probe` tasks of each core world have 3 or more gold steps (needed for 25 middle prefixes). Violations fail with `WRL_ALLOCATION_INVALID`.
 
-**S4 worlds.** Each has 50 tasks, all `split = s4`. The number of templates and the allocation per template are not fixed by the Master Specification (OPEN, §13). The formula above applies with the world's own `T`.
+**S4 worlds.** Each has 50 tasks, all `split = s4`. Each has `T = 10` templates with 5 instances each: 3 templates of tier 1, 4 of tier 2 and 3 of tier 3 (CT2-OP-3, decided 2027-01-02). `task_index` runs from 0 to 49 and the formula above applies.
 
 ### 4.5 Determinism and reset
 
@@ -312,7 +313,7 @@ The five configurations, their three switches and their one-to-one correspondenc
 - **All** tool results and parse-error notices are sent as user messages, for every model.
 - Every text that wraps a tool result or a parse-error notice, and every other text added by the harness, is a prompt component in `configs/prompts.yaml` and is covered by `prompts_sha256` (CT-1 §8.2, §8.3). Task text is task data, not a prompt component.
 - The parse-error message is identical in State A and State B (R1).
-- How `supports_system_role` reaches Java is OPEN (§13).
+- `supports_system_role` reaches Java in the `model_verify` job result (CT-3 §3.4). A template that folds the system text by itself, such as Gemma 3, counts as `true`, so `RoleFoldAdapter` does not fold it again.
 
 ### 6.7 Zero skew between rollouts and probes
 
@@ -456,7 +457,7 @@ The following information is produced for every completed episode. Storage layou
 | The full transcript: every message, raw replies, per-reply token counts and finish reasons | The history |
 | Raw and parsed form of each reply; final-state difference | §6.4, §7.3 |
 
-`steps_on_gold_prefix` appears in the Master Specification's episode columns without a definition (OPEN, §13).
+`steps_on_gold_prefix` appears in the Master Specification's episode columns without a definition. CT-4 §6.3 defines it.
 
 ### 8.8 Edge cases
 
@@ -467,6 +468,7 @@ The following information is produced for every completed episode. Storage layou
 | Call 8 is a parsed final in the last turn | Normal ending, `terminated_properly = true` |
 | Call 8 is the second consecutive parse failure | `format_budget` (§12, rule D1) |
 | Reply parses as valid JSON but `finish_reason = length` | Parse failure (R5) |
+| Reply cut because the slot context filled up (`finish_reason = length`) | Parse failure (R5), not `context_overflow`. Only a prompt that does not fit gives `context_overflow` |
 | Unknown tool name | Tool error. The loop continues. No budget used |
 | Fenced reply, State A | Parse failure |
 | Fenced reply, State B | Parsed (outer fence stripped) |
@@ -540,9 +542,9 @@ These are deliberately **not** fixed by this contract. The named owner decides, 
 
 ---
 
-## 12. Derived Rules Awaiting Confirmation
+## 12. Derived Rules (confirmed 2027-01-02)
 
-These follow from the Master Specification, `ARCHITECTURE.md` or CT-1, but were not explicitly confirmed. Nikhil confirms or corrects each before implementation.
+These follow from the Master Specification, `ARCHITECTURE.md` or CT-1, without being stated there. Zeeshan confirmed all of them as written on 2027-01-02, for Nikhil.
 
 | ID | Rule | Basis |
 |---|---|---|
@@ -554,18 +556,18 @@ These follow from the Master Specification, `ARCHITECTURE.md` or CT-1, but were 
 
 ---
 
-## 13. Open Items
+## 13. Open Items (decided 2027-01-02)
 
-| ID | Open item | Blocks | Owner (with) | Closed by |
+Decided by Zeeshan, for every owner, without a teammate's review. Reasons are in [DECISIONS.md](../DECISIONS.md).
+
+| ID | Open item | Blocks | Owner (with) | Decision (2027-01-02, Zeeshan) |
 |---|---|---|---|---|
-| CT2-OP-1 | How the model's `supports_system_role` capability reaches `PromptAssembler`. CT-1 does not store it, and it is read at model verification | Role folding for Gemma-style models, `PromptParityTest` | Zeeshan (Nikhil) | CT-3 |
-| CT2-OP-2 | Where the per-model constraint kind (D4) is recorded and carried into records | Collecting Decoding B data | Nikhil (Zeeshan, Sachin) | Week-6 `GrammarLiveTest`, CT-4 |
-| CT2-OP-3 | S4 worlds: number of templates, allocation per template, tool inventories | Authoring S4 worlds (Weeks 9 to 16) | Zeeshan, Sachin (Nikhil) | S4 world specifications |
-| CT2-OP-4 | Definition of `steps_on_gold_prefix` | The episode outcome (§8.7) | Nikhil (Zeeshan) | CT-4 |
-| CT2-OP-5 | Storage of the raw and parsed form of each reply, and of final-state differences (register blocker B6) | Tab 3 review and human QA | Nikhil (Namrata, Sachin) | CT-4 |
-| CT2-OP-7 | Complete list of prompt components (CT-1 OD-6) | Prompt freeze | Nikhil (Namrata) | Prompt authoring, IC-1 |
-
-Items CT2-OP-1, CT2-OP-2, CT2-OP-4 and CT2-OP-5 are closed by other contracts. They do not block the rest of this document.
+| CT2-OP-1 | How the model's `supports_system_role` capability reaches `PromptAssembler`. CT-1 does not store it, and it is read at model verification | Role folding for Gemma-style models, `PromptParityTest` | Zeeshan (Nikhil) | **Decided.** From the `model_verify` result, CT-3 §3.4 |
+| CT2-OP-2 | Where the per-model constraint kind (D4) is recorded and carried into records | Collecting Decoding B data | Nikhil (Zeeshan, Sachin) | **Rule fixed, value in Week 6.** Recorded in the run manifest (CT-4 derived 6.7). `json_schema`, or GBNF for a model that fails `GrammarLiveTest` |
+| CT2-OP-3 | S4 worlds: number of templates, allocation per template, tool inventories | Authoring S4 worlds (Weeks 9 to 16) | Zeeshan, Sachin (Nikhil) | **Decided.** 10 templates × 5 instances, tiers 3/4/3, 6 to 8 tools (§4.4) |
+| CT2-OP-4 | Definition of `steps_on_gold_prefix` | The episode outcome (§8.7) | Nikhil (Zeeshan) | **Decided.** CT-4 derived 6.3 |
+| CT2-OP-5 | Storage of the raw and parsed form of each reply, and of final-state differences (register blocker B6) | Tab 3 review and human QA | Nikhil (Namrata, Sachin) | **Decided.** `episode_turns`, CT-4 C4-D-3 |
+| CT2-OP-7 | Complete list of prompt components (CT-1 OD-6) | Prompt freeze | Nikhil (Namrata) | **Decided.** The seven components in CT-1 §8.2 |
 
 ---
 

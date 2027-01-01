@@ -24,7 +24,7 @@ This is the common roadmap. Each member's individual implementation plan is deri
 - **Rec.:** an implementation recommendation made by this plan. The owner may change it without a contract change, but must record the change in their individual plan.
 - **Task IDs** (`R2-N3` and so on) are plan identifiers: phase, owner initial (Z, S, N, M, A for all), number.
 
-**Contract status.** CT-1 to CT-5 are drafted but **not yet frozen**. They are reviewed and frozen at IC-1 (Week 3, spec §16.2). Their derived rules and open items are scheduled in §9.
+**Contract status.** CT-1 to CT-5 are drafted but **not yet frozen**. Every derived rule was confirmed and every open item decided on 2027-01-02 ([DECISIONS.md](../DECISIONS.md)). They are reviewed and frozen at IC-1 (Week 3, spec §16.2). Their derived rules and open items are scheduled in §9.
 
 ---
 
@@ -107,7 +107,7 @@ GGUF files live outside the repository, in the folder named by `models_dir` in `
 
 ### 2.3 Common rules for all work
 
-- A change to `contracts/`, `hp-mech` or `hp-worlds` needs review by a second member (Confirmed, ARCHITECTURE §3.2).
+- A change to `contracts/`, `hp-mech` or `hp-worlds` needs review by a second member (Confirmed, ARCHITECTURE §3.2). While no teammate can review, CT-1 §16.2 applies (decided 2027-01-02).
 - After IC-1, a contract change needs a written change request, review and Zeeshan's approval (Confirmed, CT-1 §16.2).
 - A collection run needs a clean working tree (`CFG_DIRTY_TREE`, CT-1 §6.1).
 - **Rec.:** trunk-based work with short-lived branches; one pull request per task ID; the task ID in the pull-request title.
@@ -424,25 +424,27 @@ Phases, weeks and gates are **Confirmed** (spec §16.2). Task breakdown is **Rec
 | CT-4 §6 | 6.1–6.7 (one prefix per task, item values, record points incl. `steps_on_gold_prefix`, storage behaviour, cache rules, `lineage`/`param_b`, run-manifest recording) | Namrata, Nikhil, Sachin, Zeeshan |
 | CT-5 §7 | 7.1–7.10 (interaction formula, τ cells, QA agreement, S3 name, cost columns, artifact ID, run triggers, gate exit codes, demo isolation, job-stream resume) | Zeeshan, Sachin, Namrata |
 
-A rule not confirmed by W3 is escalated to Zeeshan for decision at the IC-1 freeze.
+**All of these rules were confirmed on 2027-01-02 by Zeeshan**, for every confirmer named.
 
-### 9.2 Open items and their deadlines
+### 9.2 Open items and their deadlines (decided 2027-01-02)
 
-| Item | Closed by task | Week | Blocks if late |
-|---|---|---|---|
-| CT-1 OD-5, CT3-OP-2, CT3-OP-3, CT3-OP-4 | R0-Z6, R0-Z7 | W2 | Lock fixtures, attach, overflow test, P5 decision |
-| CT-1 OD-6, CT2-OP-7 | R1-N2 | W4 | Prompt freeze, every hash |
-| CT2-OP-3 (S4 structure) | R1-A3 | W4 | S4 YAMLs |
-| CT4-OP-2, CT5-OP-1 (item scoring, P5 feature) | R1-M1 | W4 | `ProbeEngine` values |
-| CT4-OP-3 (score caching) | R0-Z7 / R2-S3 | W5 | P5 cache behaviour |
-| CT-1 OD-4, CT3-OP-1, CT2-OP-2 | R3-Z1 | W6 | **Any collection run** |
-| CT-1 OD-3, CT4-OP-5, CT3-OP-7 | R3-Z2 | W8 | Multi-machine merge |
-| CT-1 OD-7, CT5-OP-4 | R3-S1 | W7 | `hp run`, gates |
-| CT-1 OD-2, CT5-OP-5 | R4-Z1 | W9 | τ, roster validation |
-| CT5-OP-2 (S4 aggregation, soundness) | R4-Z4 | W16 | S4 evaluation |
-| CT5-OP-3 (exit code for paused/cancelled) | R2-S5 | W6 | CLI behaviour |
-| CT5-OP-6 (Tab 6 artifact) | R6 | W30 | Demo |
-| CT-1 OD-10 (interaction formula, pending 7.1) | R1-A1 | W3 | `interactions.parquet` |
+All decided on 2027-01-02 by Zeeshan. The tasks still have to carry them out.
+
+| Item | Closed by task | Week | Blocks if late | Decision |
+|---|---|---|---|---|
+| CT-1 OD-5, CT3-OP-2, CT3-OP-3, CT3-OP-4 | R0-Z6, R0-Z7 | W2 | Lock fixtures, attach, overflow test, P5 decision | No extra lock fields; prompt tokens only; ε = 0, one at a time |
+| CT-1 OD-6, CT2-OP-7 | R1-N2 | W4 | Prompt freeze, every hash | Seven components, CT-1 §8.2. Texts to be written |
+| CT2-OP-3 (S4 structure) | R1-A3 | W4 | S4 YAMLs | 10 templates × 5, tiers 3/4/3, 6 to 8 tools |
+| CT4-OP-2, CT5-OP-1 (item scoring, P5 feature) | R1-M1 | W4 | `ProbeEngine` values | CT-4 §4.1, provisional until compared with spec §11; `f_p5_logprob_gap` |
+| CT4-OP-3 (score caching) | R0-Z7 / R2-S3 | W5 | P5 cache behaviour | Not cached |
+| CT-1 OD-4, CT3-OP-1, CT2-OP-2 | R3-Z1 | W6 | **Any collection run** | Rules fixed. **Values need the W6 benchmark** |
+| CT-1 OD-3, CT4-OP-5, CT3-OP-7 | R3-Z2 | W8 | Multi-machine merge | One machine per model, otherwise a consistency record, CT-4 §4.5 |
+| CT-1 OD-7, CT5-OP-4 | R3-S1 | W7 | `hp run`, gates | CT-1 §10.4 |
+| CT-1 OD-2, CT5-OP-5 | R4-Z1 | W9 | τ, roster validation | Provisional 6 + 2, CT-1 §11.1. Final in W9 |
+| CT5-OP-2 (S4 aggregation, soundness) | R4-Z4 | W16 | S4 evaluation | Mean over four core worlds; S4 descriptive |
+| CT5-OP-3 (exit code for paused/cancelled) | R2-S5 | W6 | CLI behaviour | Exit code 6 |
+| CT5-OP-6 (Tab 6 artifact) | R6 | W30 | Demo | M1 or M2 per mechanism at m = 20, CT-5 §5.2 |
+| CT-1 OD-10 (interaction formula, pending 7.1) | R1-A1 | W3 | `interactions.parquet` | `interactions.parquet`, CT-5 7.1 |
 
 ---
 
@@ -500,6 +502,6 @@ The spec's list (§16.3) with CT-1 D-2 applied. Cut strictly in this order, only
 
 1. The behaviour matches the cited contract section; nothing outside it was invented.
 2. The listed acceptance tests pass on Ubuntu and Windows CI.
-3. A second member reviewed it (mandatory for `contracts/`, `hp-mech`, `hp-worlds`).
+3. A second member reviewed it (mandatory for `contracts/`, `hp-mech`, `hp-worlds`), or it was merged under the no-reviewer rule of CT-1 §16.2.
 4. Any derived rule or open item the task closes is recorded in the contract by change request.
 5. The individual plan of the owner is updated.

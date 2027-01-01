@@ -168,7 +168,7 @@ Same steps as C6 for `w2_calendar` (7 tools, `world_index = 1`). Reviewer Namrat
 **Steps**
 1. Components: `system_prompt`, `format_rules`, `schema_b_syntax`, `parse_error_message` (identical in A and B, R1), `role_fold_separator`, plus every wrapper (tool-result wrapper, parse-error notice wrapper, any other harness text) (CT-2 §6.6). Task text is task data, not a component.
 2. Draft by W2 → Namrata review → freeze W4 (IC-1). After freeze: change requests only; any change changes `prompts_sha256` and blocks comparison with old data.
-3. Closes CT-1 OD-6 and CT2-OP-7.
+3. The component list is fixed (CT-1 §8.2, decided 2027-01-02): the five above plus `tool_result_wrapper` and `parse_error_wrapper`. Only the texts are still to be written.
 
 **Acceptance.** File loads with Sachin's loader; hash stable in Java and Python (`CT1-T08`).
 
@@ -326,7 +326,7 @@ Same steps as C6 for `w2_calendar` (7 tools, `world_index = 1`). Reviewer Namrat
 
 ## 9. Decisions and Open Items You Own or Track
 
-### 9.1 Derived rules to confirm by W3 (CT-2 §12)
+### 9.1 Derived rules to confirm by W3 (CT-2 §12; all confirmed 2027-01-02 by Zeeshan)
 
 | Rule | Summary |
 |---|---|
@@ -338,7 +338,9 @@ Same steps as C6 for `w2_calendar` (7 tools, `world_index = 1`). Reviewer Namrat
 | CT-4 6.3 | `steps_on_gold_prefix` definition (with Zeeshan) |
 | CT-3 6.8 | `supports_system_role` from `model_verify` (with Zeeshan) |
 
-### 9.2 Open items
+### 9.2 Open items (decided 2027-01-02 by Zeeshan, except the canonical action text)
+
+The decisions are in [DECISIONS.md](../DECISIONS.md). The canonical action text and equality are still set by the code that implements them. World data is ASCII only.
 
 | Item | Role | Due |
 |---|---|---|

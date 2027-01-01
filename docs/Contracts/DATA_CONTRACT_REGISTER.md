@@ -50,7 +50,7 @@ P1 derives `parser_B` by re-parsing the `H0` reply and reuses P3's schema replie
 - The **technical reviewer** validates it, generally from the consuming side.
 - Shared interfaces are split by producer and consumer side, or jointly owned.
 - Zeeshan approves cross-component architectural decisions. Approval does not replace technical review.
-- Changes to `contracts/`, `hp-mech` and `hp-worlds` require review by a second team member.
+- Changes to `contracts/`, `hp-mech` and `hp-worlds` require review by a second team member. While no teammate can review, the rule in CT-1 §16.2 applies.
 
 | Member | Area of responsibility |
 |---|---|
@@ -247,17 +247,17 @@ flowchart LR
 
 ## 9. Implementation Blockers
 
-CT-1 to CT-5 close the identifier, configuration and data decisions. The items below remain open. Each is settled by measurement, authoring or implementation work. Full detail is in CT-1 §17 and the open-items section of each contract; dates are in `IMPLEMENTATION_MASTER_PLAN.md` §9.
+CT-1 to CT-5 close the identifier, configuration and data decisions. The items below were decided on 2027-01-02 by Zeeshan, for every resolver, without a teammate's review. Every decision and its reason is in [DECISIONS.md](../DECISIONS.md). Full detail is in CT-1 §17 and the open-items section of each contract; dates are in `IMPLEMENTATION_MASTER_PLAN.md` §9.
 
-| ID | Decision needed | Resolver (with) | Closed by | Blocks |
+| ID | Decision needed | Resolver (with) | Decision (2027-01-02, Zeeshan) | Blocks |
 |---|---|---|---|---|
-| CT1-OD-2 | Mapping of each registered model to its lineage | Zeeshan (Sachin) | Roster lock, Week 9 | Family-level validation |
-| CT1-OD-3 | Cross-machine inference-consistency validation method | Zeeshan (Sachin) | Week-2 and Week-6 results, CT-4 §4.5 | Merging shards from different machines |
-| CT1-OD-4 | `max_tokens` value | Zeeshan (Sachin) | Week-6 benchmark | Starting any collection run |
-| CT1-OD-5 | Extra fields of `llama_cpp.lock` | Zeeshan (Sachin) | Week-2 smoke and P5 tests | Lock fixtures |
-| CT1-OD-6 | Complete prompt component list | Nikhil (Namrata) | Prompt authoring, IC-1 | Prompt freeze |
-| CT1-OD-7 | Experiment dependency edges, gate registry and parameters | Sachin (Zeeshan) | Authoring experiment files | Experiment files |
-| CT1-OD-10 | Representation of `inter_PB_DB` in unit outputs | Zeeshan (Namrata) | CT-5 §5.1 | CT-5 (derived, awaiting confirmation) |
-| B7 | Exact item scoring equations for each probe | Zeeshan, Namrata (Nikhil) | CT-4 §4.1 | Probe records |
+| CT1-OD-2 | Mapping of each registered model to its lineage | Zeeshan (Sachin) | Provisional roster, CT-1 §11.1. Final in Week 9 | Family-level validation |
+| CT1-OD-3 | Cross-machine inference-consistency validation method | Zeeshan (Sachin) | **Decided.** One machine per model, otherwise a consistency record, CT-4 §4.5 | Merging shards from different machines |
+| CT1-OD-4 | `max_tokens` value | Zeeshan (Sachin) | **Rule fixed**, CT-1 §17. Value in Week 6 | Starting any collection run |
+| CT1-OD-5 | Extra fields of `llama_cpp.lock` | Zeeshan (Sachin) | **Decided.** None | Lock fixtures |
+| CT1-OD-6 | Complete prompt component list | Nikhil (Namrata) | **Decided.** Seven components, CT-1 §8.2 | Prompt freeze |
+| CT1-OD-7 | Experiment dependency edges, gate registry and parameters | Sachin (Zeeshan) | **Decided.** CT-1 §10.4 | Experiment files |
+| CT1-OD-10 | Representation of `inter_PB_DB` in unit outputs | Zeeshan (Namrata) | **Decided.** `interactions.parquet`, CT-5 derived 7.1 | CT-5 |
+| B7 | Exact item scoring equations for each probe | Zeeshan, Namrata (Nikhil) | **Decided, provisional.** CT-4 §4.1, until compared with Master Specification §11 | Probe records |
 
-Collection must not start until CT1-OD-4 is closed. Shards from different machines must not be merged until CT1-OD-3 is closed.
+Collection must not start until `max_tokens` has its Week-6 value (CT1-OD-4). One model's shards from different machines must not be merged without a passing consistency record (CT1-OD-3).

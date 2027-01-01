@@ -153,7 +153,7 @@ contracts/fixtures/ct4/ (synthetic generator, known answers)
 2. Record exact upstream paths and the `json_schema` / GBNF parameter mapping (CT-3 §3.5).
 3. Confirm `top_k = 0` disables top-k and same seed gives the same reply (`CT3-T13`).
 4. Record which launch settings are readable for attach (closes CT3-OP-2).
-5. Determine whether the context limit counts prompt only or prompt plus `max_tokens` (closes CT3-OP-3).
+5. Determine whether the context limit counts prompt only or prompt plus `max_tokens` (closes CT3-OP-3: prompt only).
 
 **Acceptance.** Results written to a smoke record (Rec.: `docs/week2_smoke.md`); IC-0 passes.
 
@@ -161,7 +161,7 @@ contracts/fixtures/ct4/ (synthetic generator, known answers)
 
 **Steps.** Request: messages up to the answer start, `target_text` (canonical gold call from Nikhil's renderer, N-2), optional seed. Tokenise `target_text` with the loaded model; request unconstrained per-token log-probabilities; return `tokens` (`token_id`, `token`, `logprob`), `logprob_kind = unconstrained`, `prompt_tokens`, fingerprint. A missing log-probability is `INTERNAL_ERROR`, never null.
 **`P5ScoringTest`.** Run the five spec checks T1–T5 on a ≤ 1 B model; set ε for T3 (closes CT3-OP-4).
-**Cut path.** If it fails: remove the path from `inference.yaml`; requests return `NOT_FOUND`; record the decision (CT-3 §3.3). Score caching decision with Sachin (CT4-OP-3).
+**Cut path.** If it fails: remove the path from `inference.yaml`; requests return `NOT_FOUND`; record the decision (CT-3 §3.3). Score results are not cached (CT4-OP-3, decided 2027-01-02). P5 is kept provisionally: T2 and T4 still have to be run.
 **Tests.** `CT3-T12`.
 
 #### A8. Jobs and Event Stream (R2-Z1) · Weeks 3–5
@@ -197,7 +197,7 @@ contracts/fixtures/ct4/ (synthetic generator, known answers)
 #### B2. Cross-Machine Consistency Method (R3-Z2) · by Week 8
 
 **Purpose.** Required before merging one model's shards from different machines (CT-1 §7.1, OD-3; CT4-OP-5).
-**Steps (Rec.).** Fixed check set (e.g., the EXP-1 episodes at temperature 0) run on each collection machine with the same `comparability_key`; compare reply identity and per-task success; pre-register an acceptance threshold; record the result per (`model_id`, machine pair) in a form Sachin's `hp merge` can check.
+**Method (decided 2027-01-02, CT-4 §4.5).** Collect each model on one machine. If that is not possible, run the 80 EXP-2 tasks on both machines; the pair passes with at least 90% equal task outcomes and success rates within 0.05. The record goes to `data/consistency/` for `hp merge`.
 **Acceptance.** Method and record format written; Sachin's merge check implemented against it.
 
 ### Part C: Analysis
@@ -234,11 +234,11 @@ contracts/fixtures/ct4/ (synthetic generator, known answers)
 #### C4. Features, ρ, Cost Ablation (R4-Z4) · Weeks 9–14
 
 **Steps**
-1. Q(p, s, u) from item values: `H0` rows → A; B rows whose `mechanism` equals the unit's → B. Aggregation rule = the item scoring definition (CT4-OP-2, with Namrata by W4).
-2. `f_p(u) = Q(p,B,u) − Q(p,A,u)`; names `f_p1_exact_gap`, `f_p2_repair_gap`, `f_p3_schema_gap`, `f_p4_suppress_gap`, `f_p6_fix_gap`, P5 feature (name: CT5-OP-1); `null` where a family does not apply (mechanism table, CT-5 §5.1).
+1. Q(p, s, u) from item values: `H0` rows → A; B rows whose `mechanism` equals the unit's → B. Q = plain mean of the item values (CT-4 §4.1, decided 2027-01-02).
+2. `f_p(u) = Q(p,B,u) − Q(p,A,u)`; names `f_p1_exact_gap`, `f_p2_repair_gap`, `f_p3_schema_gap`, `f_p4_suppress_gap`, `f_p6_fix_gap`, `f_p5_logprob_gap`; `null` where a family does not apply (mechanism table, CT-5 §5.1).
 3. ρ(u, F, m): each distinct request needed by F counted once at original cost; a derived row adds its source row's tokens only if that source is not already in F (CT-4 C4-D-2); denominator = rollout tokens of both arms.
 4. `cost_ablation.parquet` for m ∈ {10, 20, 30, 45, 60}; `probe_tokens`, `rollout_tokens` in `units.parquet` at headline m with the full feature set (derived 7.5).
-5. Prefix subsetting for a given m (Rec.: seeded, stratified by `prefix_kind` in the 20/25/15 proportion; record in `prereg.md`).
+5. Prefix subsetting for a given m (decided 2027-01-02: the SHA-256 order and the table in CT-4 §4.1; copy into `prereg.md`).
 
 **Tests.** Known-answer features; `CT5-T13` (parity with `/v1/features/unit`).
 
@@ -248,7 +248,7 @@ contracts/fixtures/ct4/ (synthetic generator, known answers)
 
 **Pre-registration items (Z-2; Rec. defaults, fixed by W8)**
 
-| Item | Rec. default |
+| Item | Default (accepted 2027-01-02) |
 |---|---|
 | M1 threshold and feature | Chosen inside training folds only, maximizing training-fold mean negative regret |
 | M2 feature choice (≤ 3) | From the mechanism's applicable features; chosen inside training folds |
@@ -266,7 +266,7 @@ contracts/fixtures/ct4/ (synthetic generator, known answers)
 #### C6. S4 Validation (R4-Z4) · Weeks 12–16
 
 **Rules (C5-D-4).** S4 units from EXP-7 with Δ, labels and locked τ; no S4 probe rows; baselines B0–B4 (B2, B3 trained on core units); predictors trained on core units of the other models, applied with that model's core-world features aggregated over the four core worlds. No S4 outcome used for training, calibration or selection.
-**Open.** Exact aggregation and soundness check (CT5-OP-2): Rec. mean over the four core worlds; decide in `prereg.md`.
+**Decided 2027-01-02 (CT5-OP-2).** Plain mean over the four core worlds. S4 results are descriptive only (CT-5 §5.1).
 **Tests.** `CT5-T11`.
 
 #### C7. Interactions and QA Summary (R4-Z4) · Weeks 12–16
@@ -281,20 +281,20 @@ contracts/fixtures/ct4/ (synthetic generator, known answers)
 2. `GET /v1/artifacts`: list per CT-5 §5.2.
 3. `POST /v1/features/unit`: item rows of one unit and mechanism → features, items used per family, `probe_tokens`. Same code as C4 (one implementation, two callers).
 4. `POST /v1/predict`: features by name + `probe_tokens` → decision, predicted value, ρ = `probe_tokens ÷ reference_rollout_tokens`, artifact used. Errors: `NOT_FOUND`, `BAD_REQUEST` (missing features, `feature_order` mismatch, unsupported `contract_version`). No side effect.
-5. Which artifact Tab 6 serves: decided after final results (CT5-OP-6).
+5. Which artifact Tab 6 serves: M1 or M2 per mechanism at m = 20, whichever has the lower mean regret under S2 (CT5-OP-6, decided 2027-01-02).
 
 **Tests.** `CT5-T12`, `CT5-T13`; drift check after adding the endpoints.
 
 #### C9. `power_sim.py` and `prereg.md` (R3-Z3, R3-Z4) · Weeks 5–8
 
-**Steps.** Simulate unit-level Δ and features under assumptions from the literature range and, once available, EXP-1; evaluate the primary hypothesis (C5) under S2 with the planned bootstrap; report power for 6 and 8 models. If < 80%: fall back to 8 models or exploratory framing (Confirmed, spec §13). Output location and format: yours (CT5-OP-7), written atomically.
+**Steps.** Simulate unit-level Δ and features under assumptions from the literature range and, once available, EXP-1; evaluate the primary hypothesis (C5) under S2 with the planned bootstrap; report power for 6 and 8 models. If < 80%: fall back to 8 models or exploratory framing (Confirmed, spec §13). Output: `data/analysis/<analysis_id>/` with `power.parquet` and `power_summary.json` (CT5-OP-7, decided 2027-01-02), written atomically.
 `prereg.md`: hypotheses, the C5 table, S4 aggregation, headline-m rule (Z-3), consistency threshold (B2), τ procedure, exclusion rules; hash committed at IC-2.
 
 ### Part D: Hospital World and Optional BFCL
 
 #### D1. `OodHospitalEnv` (R1-A3, R4-Z2) · YAML W4, code W9–16
 
-**Steps.** Agree the S4 template structure with Sachin and Nikhil by W4 (CT2-OP-3); author `configs/worlds/ood_hospital.yaml` (CT-2 §4.2 information); implement on Nikhil's framework (Java, `hp-worlds`, `edu.hp.bench.ood`): deterministic, error observations for model mistakes, atomic calls; 50 tasks, `split = s4`, `world_index = 4`. Reviewer: Sachin.
+**Steps.** Use the S4 structure of CT-2 §4.4: 10 templates × 5 instances (CT2-OP-3, decided 2027-01-02); author `configs/worlds/ood_hospital.yaml` (CT-2 §4.2 information); implement on Nikhil's framework (Java, `hp-worlds`, `edu.hp.bench.ood`): deterministic, error observations for model mistakes, atomic calls; 50 tasks, `split = s4`, `world_index = 4`. Reviewer: Sachin.
 **Tests.** `CT2-T07`, `T09`, `T11`. **Acceptance.** Passes `hp generate --all --verify-oracle` before IC-3.
 
 #### D2. `hp_bfcl` and Pilot (R4-Z3, optional) · Weeks 10–12
@@ -369,7 +369,7 @@ contracts/fixtures/ct4/ (synthetic generator, known answers)
 
 ## 9. Decisions and Open Items You Own or Track
 
-### 9.1 Derived rules to confirm by W3
+### 9.1 Derived rules to confirm by W3 (all confirmed 2027-01-02)
 
 | Rule | Contract |
 |---|---|
@@ -377,7 +377,9 @@ contracts/fixtures/ct4/ (synthetic generator, known answers)
 | `steps_on_gold_prefix`; `lineage`/`param_b` in both exports | CT-4 6.3, 6.6 |
 | Interaction formula; τ cells; QA agreement; S3 name; cost columns; artifact ID; job-stream resume | CT-5 7.1–7.6, 7.10 |
 
-### 9.2 Open items
+### 9.2 Open items (all decided 2027-01-02)
+
+The decisions are in [DECISIONS.md](../DECISIONS.md). The dates below are when a measured value is due, where one is needed.
 
 | Item | Due |
 |---|---|

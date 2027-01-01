@@ -9,11 +9,11 @@ The configuration is implementer-defined (CT-3 leaves the ``analysis`` job input
     or with one for another roster, it stops with ``ANL_TAU_NOT_LOCKED``.
 ``roster``
     The primary model IDs. Python never reads ``models.yaml`` (CT-1 D-4), so Java passes them.
-``dataset_location``, ``analysis_root``
-    Normally ``data/parquet`` and ``data/analysis``.
+``dataset_location``, ``freeze_manifest``, ``analysis_root``
+    Normally ``data/parquet``, ``data/freeze/MANIFEST.json`` and ``data/analysis``.
 ``seed``, ``bootstrap_draws``, ``headline_m``
-    Fixed at 20261102 and 10,000 (CT-5 §5.1). ``headline_m`` is 60, all prefixes, until EXP-9
-    locks it and defines the prefix subsets (CT-5 §5.1, Z-3).
+    Fixed at 20261102 and 10,000 (CT-5 §5.1). ``headline_m`` is 60, all prefixes, until it is
+    locked. The prefix subsets for other values (CT-4 §4.1) are built with R4-Z4.
 """
 
 import json
@@ -26,7 +26,8 @@ import pyarrow as pa
 
 from hp_analysis import effects, features
 from hp_analysis.inputs import CONTRACT_VERSION, AnalysisError, Dataset, load_dataset
-from hp_analysis.outputs import MANIFEST, OutputDir, atomic_analysis_dir, new_analysis_id, timestamp
+from hp_analysis.location import MANIFEST, new_analysis_id
+from hp_analysis.outputs import OutputDir, atomic_analysis_dir, timestamp
 from hp_analysis.records import load_schema
 
 CORE = ("w1_files", "w2_calendar", "w3_inventory", "w4_ledger")
@@ -59,6 +60,7 @@ class AnalysisConfig:
     kind: Literal["calibration", "main"]
     roster: tuple[str, ...]
     dataset_location: str = "data/parquet"
+    freeze_manifest: str = "data/freeze/MANIFEST.json"
     analysis_root: str = "data/analysis"
     tau_analysis_id: str | None = None
     seed: int = effects.SEED
@@ -74,7 +76,7 @@ class AnalysisConfig:
         if self.seed != effects.SEED:
             raise ValueError("the seed is fixed at 20261102 (CT-5 §5.1)")
         if self.headline_m != features.HEADLINE_M:
-            raise ValueError("headline_m other than 60 needs the EXP-9 prefix subsets")
+            raise ValueError("headline_m other than 60 needs the prefix subsets of R4-Z4")
         if self.splits:
             raise ValueError("splits are evaluated from R4-Z4 on")
 
@@ -134,7 +136,7 @@ def _locked_tau(config: AnalysisConfig) -> float:
 
 
 def _units(
-    data: Dataset, config: AnalysisConfig, tau: float
+    data: Dataset, config: AnalysisConfig, tau: float, p5: bool
 ) -> tuple[pa.Table, list[dict[str, str]]]:
     episodes = _by(
         data.rows["episodes"], "model_id", "slice_id", "split", "config_id", "replicate_id"
@@ -156,7 +158,7 @@ def _units(
                     )
                     continue
                 unit_probes = probes.get((model, world), [])
-                values = features.unit_features(unit_probes, mechanism)
+                values = features.unit_features(unit_probes, mechanism, p5=p5)
                 if values is None:
                     excluded.append(
                         {"unit_id": unit_id, "reason": "probe features cannot be computed"}
@@ -197,9 +199,9 @@ def run_analysis(
     config: AnalysisConfig, *, code_version: str, analysis_id: str | None = None
 ) -> AnalysisResult:
     config.check()
-    data = load_dataset(Path(config.dataset_location))
+    data = load_dataset(Path(config.dataset_location), Path(config.freeze_manifest))
     analysis_id = analysis_id or new_analysis_id()
-    p5_rows = any(r["family"] == "P5" for r in data.rows["probes"])
+    p5 = any(r["family"] == "P5" for r in data.rows["probes"])
     tau_record: dict[str, Any]
     excluded: list[dict[str, str]] = []
     table: pa.Table | None = None
@@ -209,7 +211,7 @@ def run_analysis(
     else:
         tau = _locked_tau(config)
         tau_record = {"value": tau, "analysis_id": config.tau_analysis_id}
-        table, excluded = _units(data, config, tau)
+        table, excluded = _units(data, config, tau, p5)
         if data.frozen and excluded:
             raise AnalysisError("ANL_INPUT_INVALID", "a frozen dataset must be complete")
 
@@ -224,10 +226,8 @@ def run_analysis(
             "input_checksums": data.checksums,
             "analysis_config": asdict(config)
             | {
-                "feature_sets": {m: features.feature_set(m) for m in MECHANISMS},
+                "feature_sets": {m: features.feature_set(m, p5=p5) for m in MECHANISMS},
                 "q_aggregation": features.Q_AGGREGATION,
-                "p5_feature": "not produced until CT5-OP-1 names it",
-                "p5_rows_present": p5_rows,
                 "methods": effects.METHOD,
                 "tau_sensitivity": list(effects.SENSITIVITY_TAUS),
                 "schema_contract_version": load_schema()["contract_version"],
@@ -240,7 +240,7 @@ def run_analysis(
             "excluded_units": excluded,
             "units_used": 0 if table is None else table.num_rows,
             "outputs": out.outputs,
-            "p5_available": False,
+            "p5_available": p5,
         }
 
     root = Path(config.analysis_root)

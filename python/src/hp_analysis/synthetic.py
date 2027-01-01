@@ -2,7 +2,7 @@
 
 Writes ``episodes.parquet`` and ``probes.parquet`` with exactly the CT-4 columns, a
 ``manifest.json`` (CT-4 §4.5) and ``answers.json``: the expected τ, Δ, labels, regret,
-interaction and provisional features, computed by direct counting from the generated rows.
+interaction and features, computed by direct counting from the generated rows.
 
 The design is the complete core design: EXP-2 calibration (20 ``calib`` tasks, ``H0``,
 replicates 0 and 1), EXP-3 (50 ``eval`` tasks, 4 configurations), EXP-4 (``inter_PB_DB``) and
@@ -60,7 +60,7 @@ FEATURE = {
     "P2": "f_p2_repair_gap",
     "P3": "f_p3_schema_gap",
     "P4": "f_p4_suppress_gap",
-    "P5": "f_p5_provisional",
+    "P5": "f_p5_logprob_gap",
     "P6": "f_p6_fix_gap",
 }
 FAMILIES_OF = {"schema": ("P1", "P3", "P5"), "parser": ("P1", "P2"), "decoding": ("P1", "P4", "P6")}
@@ -368,10 +368,11 @@ class _Generator:
             base = float(rng.uniform(0.3, 0.8))
             latent = {i: float(rng.uniform()) for i in prefixes}
             if family == "P5":
-                shift = signal * cell["schema"] * 4.0
+                shift = signal * cell["schema"] * 0.4
                 for i in prefixes:
-                    a = -float(rng.uniform(5.0, 25.0))
-                    b = a + shift + float(rng.normal(0, 0.5))
+                    # Mean log-probability per token, never above 0 (CT-4 §4.1).
+                    a = -float(rng.uniform(0.5, 2.5))
+                    b = min(a + shift + float(rng.normal(0, 0.05)), 0.0)
                     self._probe(model, world, i, kinds[i], "P5", "H0", a, None, None, None)
                     self._probe(model, world, i, kinds[i], "P5", "schema_B", b, None, None, None)
                 continue
@@ -519,9 +520,7 @@ def known_answers(gen: _Generator) -> dict[str, Any]:
                         "regret_B": best - (s_b - tau),
                         "label_reliable_expected": reliable,
                         "planted_delta": gen.planted[(model.model_id, world)][mechanism],
-                        "features_provisional": _features(
-                            gen.probes, model.model_id, world, mechanism
-                        ),
+                        "features": _features(gen.probes, model.model_id, world, mechanism),
                     }
                 )
             k_a, k_p, k_d, k_i = (wins[c] for c in ("H0", "parser_B", "decoding_B", "inter_PB_DB"))
@@ -544,7 +543,7 @@ def known_answers(gen: _Generator) -> dict[str, Any]:
     return {
         "description": "Known answers for the synthetic dataset. Rules: CT-5 §5.1. "
         "label_reliable_expected is null where the bootstrap interval may fall either side "
-        "of tau; features use the mean item value as Q (provisional, CT4-OP-2).",
+        "of tau; features use the mean item value as Q (CT-4 §4.1).",
         "spec": asdict(spec),
         "tau": {
             "value": tau,

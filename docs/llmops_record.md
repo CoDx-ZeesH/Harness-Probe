@@ -57,7 +57,7 @@ Setup: `laptop_6gb`, Qwen2.5-0.5B Q4_K_M (469 MiB file), build `b13368`, `--no-c
 - **Overhead:** the remaining 43 MiB is the provisional overhead. The rows match closely because they use the same model the overhead was measured on.
 - **Weights:** the server kept 89 MiB of this model's weights (the token embeddings) in normal memory, so "file size" is not exactly what lands on the GPU. The overhead absorbs this difference for this model, but not necessarily for others.
 
-**Week 6** must measure every candidate model, set the overhead and record the tolerance (plan A9 acceptance).
+**Week 6** must measure every candidate model, set the overhead and record the tolerance (plan A9 acceptance). The rule was fixed on 2027-01-02: the overhead is the largest measured gap between real use and the estimate, and a model fits if the total is at most 90% of the card's memory.
 
 ## Run the tests
 

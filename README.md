@@ -103,7 +103,7 @@ Links assume these files sit next to this README. Update them if the team moves 
 2. Read the contract sections it cites. Contracts define every shared interface.
 3. Check that the inputs you need are ready, or use the listed stub or fixture.
 4. Implement and write the tests named in your plan and the contract.
-5. Get a review from a second team member (required for `contracts/`, `hp-mech` and `hp-worlds`).
+5. Get a review from a second team member (required for `contracts/`, `hp-mech` and `hp-worlds`). While no teammate can review, the rule in CT-1 §16.2 applies.
 6. Integrate at the checkpoint named in the master plan.
 
 Never change a shared interface on your own. After Week 3, contract changes need a written change request, a review, and approval by Zeeshan.

@@ -9,7 +9,6 @@ a temporary directory left by a killed process is removed by the next analysis.
 import hashlib
 import json
 import os
-import secrets
 import shutil
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -20,14 +19,7 @@ from typing import Any
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-MANIFEST = "analysis_manifest.json"
-TMP_PREFIX = ".tmp-"
-
-
-def new_analysis_id(now: datetime | None = None) -> str:
-    """``an-<yyyymmdd>-<hhmmss>-<6 hex>`` (CT-1 §4.1)."""
-    stamp = (now or datetime.now(UTC)).strftime("%Y%m%d-%H%M%S")
-    return f"an-{stamp}-{secrets.token_hex(3)}"
+from hp_analysis.location import MANIFEST, TMP_PREFIX
 
 
 def timestamp(now: datetime | None = None) -> str:

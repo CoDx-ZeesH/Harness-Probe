@@ -5,13 +5,14 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from hp_inference.contract_types import (
+    AnalysisId,
     ContractModel,
     ModelId,
     ResponseModel,
     Sha256Hex,
     Timestamp,
 )
-from hp_inference.errors import ErrorCode
+from hp_inference.errors import AnalysisErrorCode, ErrorCode
 
 type RequestId = Annotated[
     str,
@@ -224,7 +225,7 @@ class GenerateResponse(TurnReply):
 # Jobs (CT-3 section 3.4). Inputs and results are information in the contract: the field names
 # here are implementer-defined unless CT-3 names them.
 
-type JobType = Literal["generate_batch", "model_verify", "model_smoke"]
+type JobType = Literal["generate_batch", "analysis", "model_verify", "model_smoke"]
 type JobState = Literal["queued", "running", "succeeded", "failed", "cancelled"]
 type CacheType = Literal["f32", "f16", "bf16", "q8_0", "q4_0", "q4_1", "iq4_nl", "q5_0", "q5_1"]
 
@@ -289,8 +290,39 @@ class ModelSmokeJob(RequestModel):
     model_id: ModelId
 
 
+class AnalysisJob(RequestModel):
+    """One `hp_analysis` run (CT-5 section 5.1). It reads `parquet/` and writes
+    `analysis/<analysis_id>/`, both in the service's data directory. The seed (20261102), the
+    bootstrap draws (10,000) and the headline m (60) are fixed and cannot be sent."""
+
+    request_id: RequestId
+    type: Literal["analysis"]
+    kind: Literal["calibration", "main"] = Field(
+        description="`calibration` computes and locks the noise floor; `main` uses it."
+    )
+    roster: list[ModelId] = Field(
+        min_length=1,
+        description="The primary model IDs, each once. Python never reads `models.yaml`.",
+    )
+    tau_analysis_id: AnalysisId | None = Field(
+        default=None,
+        description=(
+            "`main` only: the calibration analysis that locked the noise floor, for the same "
+            "roster. Without it the job fails with `ANL_TAU_NOT_LOCKED`."
+        ),
+    )
+
+    @model_validator(mode="after")
+    def _consistent(self) -> "AnalysisJob":
+        if len(set(self.roster)) != len(self.roster):
+            raise ValueError("roster lists a model twice")
+        if self.kind == "calibration" and self.tau_analysis_id is not None:
+            raise ValueError("tau_analysis_id is for a main analysis")
+        return self
+
+
 type JobRequest = Annotated[
-    GenerateBatchJob | ModelVerifyJob | ModelSmokeJob, Field(discriminator="type")
+    GenerateBatchJob | AnalysisJob | ModelVerifyJob | ModelSmokeJob, Field(discriminator="type")
 ]
 
 
@@ -300,6 +332,13 @@ class CancelJobRequest(RequestModel):
 
 class JobError(ResponseModel):
     code: ErrorCode
+    message: str
+
+
+class JobFailure(ResponseModel):
+    code: ErrorCode | AnalysisErrorCode = Field(
+        description="An API code, or for an `analysis` job also an `ANL_*` code of CT-5."
+    )
     message: str
 
 
@@ -324,7 +363,7 @@ class JobStatus(ResponseModel):
     created_at: Timestamp
     started_at: Timestamp | None
     finished_at: Timestamp | None
-    error: JobError | None = Field(description="Set only when `state` is `failed`.")
+    error: JobFailure | None = Field(description="Set only when `state` is `failed`.")
 
 
 class BatchItemResult(ResponseModel):
@@ -390,8 +429,17 @@ class ModelSmokeResult(ResponseModel):
     checks: list[SmokeCheck]
 
 
+class AnalysisResult(ResponseModel):
+    type: Literal["analysis"]
+    analysis_id: AnalysisId = Field(description="Names the directory with the tables.")
+    manifest: dict[str, Any] = Field(
+        description="The content of `analysis_manifest.json` (CT-5 section 5.1)."
+    )
+
+
 type JobResult = Annotated[
-    GenerateBatchResult | ModelVerifyResult | ModelSmokeResult, Field(discriminator="type")
+    GenerateBatchResult | AnalysisResult | ModelVerifyResult | ModelSmokeResult,
+    Field(discriminator="type"),
 ]
 
 
