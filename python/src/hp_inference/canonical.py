@@ -1,6 +1,6 @@
 """Canonical JSON and SHA-256 hashing (CT-1 section 7.3), and the CT-1 hashes built on it.
 
-Details CT-1 does not settle are provisional until agreed with Sachin: lowercase hex in
+Details CT-1 does not settle were decided on 2027-01-02 (docs/DECISIONS.md): lowercase hex in
 control-character escapes, rejection of decimals with more than six fractional digits, and
 ``extra: null`` hashing as ``null`` (distinct from ``{}``).
 """

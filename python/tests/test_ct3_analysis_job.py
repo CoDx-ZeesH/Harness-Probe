@@ -76,6 +76,14 @@ def replace_analysis(monkeypatch: pytest.MonkeyPatch, code: str) -> None:
     monkeypatch.setattr(subprocess, "Popen", start)
 
 
+def test_ct5_t08_job_sees_the_freeze_manifest(service: Service, data: Path) -> None:
+    (data / "freeze").mkdir()
+    shutil.copy(FIXTURE / "manifest.json", data / "freeze" / "MANIFEST.json")
+    job = submit(service, analysis("calibration"))
+    assert wait(service, job, timeout_s=60)["state"] == "succeeded"
+    assert result(service, job)["result"]["manifest"]["dataset_frozen"] is True
+
+
 def test_ct3_t10_calibration_then_main(service: Service, data: Path) -> None:
     calibration = submit(service, analysis("calibration"))
     final = wait(service, calibration, timeout_s=60)

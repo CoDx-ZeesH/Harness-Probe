@@ -155,7 +155,7 @@ def test_without_p5_there_are_450_calls(tmp_path: Path) -> None:
     cells = Counter((r["model_id"], r["slice_id"]) for r in rows if r["source_family"] is None)
     assert set(cells.values()) == {450}
     answers = json.loads((tmp_path / "answers.json").read_text(encoding="utf-8"))
-    assert all(u["features_provisional"]["f_p5_provisional"] is None for u in answers["units"])
+    assert all(u["features"]["f_p5_logprob_gap"] is None for u in answers["units"])
 
 
 # Known answers
@@ -209,9 +209,9 @@ def test_ct5_rules_in_the_answers(answers: dict[str, Any]) -> None:
 def test_planted_signal_and_no_signal(answers: dict[str, Any], tmp_path: Path) -> None:
     def correlation(units: list[dict[str, Any]], feature: str) -> float:
         pairs = [
-            (u["planted_delta"], u["features_provisional"][feature])
+            (u["planted_delta"], u["features"][feature])
             for u in units
-            if u["features_provisional"][feature] is not None
+            if u["features"][feature] is not None
         ]
         planted, values = zip(*pairs, strict=True)
         return float(np.corrcoef(planted, values)[0, 1])

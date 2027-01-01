@@ -12,7 +12,7 @@ import pyarrow.compute as pc
 import pyarrow.parquet as pq
 import pytest
 
-from hp_analysis import effects, location, outputs
+from hp_analysis import effects, features, location, outputs
 from hp_analysis.inputs import AnalysisError
 from hp_analysis.run import AnalysisConfig, AnalysisResult, run_analysis
 
@@ -39,9 +39,17 @@ MANIFEST_FIELDS = {
 VERSION = "a" * 40
 
 
+def _freeze_manifest(data: Path) -> Path:
+    return data.parent / "freeze" / "MANIFEST.json"
+
+
 def _calibrate(data: Path, root: Path, roster: tuple[str, ...] = ROSTER) -> AnalysisResult:
     config = AnalysisConfig(
-        kind="calibration", roster=roster, dataset_location=str(data), analysis_root=str(root)
+        kind="calibration",
+        roster=roster,
+        dataset_location=str(data),
+        freeze_manifest=str(_freeze_manifest(data)),
+        analysis_root=str(root),
     )
     return run_analysis(config, code_version=VERSION)
 
@@ -51,6 +59,7 @@ def _main(data: Path, root: Path, tau_id: str | None, **changes: Any) -> Analysi
         kind="main",
         roster=changes.pop("roster", ROSTER),
         dataset_location=str(data),
+        freeze_manifest=str(_freeze_manifest(data)),
         analysis_root=str(root),
         tau_analysis_id=tau_id,
     )
@@ -82,8 +91,10 @@ def _copy_dataset(tmp: Path, edit: dict[str, Any] | None = None, frozen: bool = 
         pq.write_table(table, path, compression="zstd")
         entry = {"sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "rows": table.num_rows}
         manifest["files"][f"{name}.parquet"] = entry
-    name = "MANIFEST.json" if frozen else "manifest.json"
-    (target / name).write_text(json.dumps(manifest), encoding="utf-8")
+    (target / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    if frozen:
+        _freeze_manifest(target).parent.mkdir()
+        _freeze_manifest(target).write_text(json.dumps(manifest), encoding="utf-8")
     return target
 
 
@@ -123,7 +134,7 @@ def test_ct5_t07_effects_and_labels(analysed: tuple[AnalysisResult, AnalysisResu
             assert row["label_reliable"] == answer["label_reliable_expected"]
             checked += 1
         assert row["label_reliable"] == (row["ci_low"] > row["tau"] or row["ci_high"] < row["tau"])
-        for feature, value in answer["features_provisional"].items():
+        for feature, value in answer["features"].items():
             if feature in row:
                 assert (
                     row[feature] == pytest.approx(value)
@@ -179,10 +190,13 @@ def test_ct5_t09_manifest(analysed: tuple[AnalysisResult, AnalysisResult]) -> No
     assert manifest["dataset_frozen"] is False
     assert manifest["analysis_code_version"] == VERSION
     assert manifest["partial"] is False and manifest["excluded_units"] == []
-    assert manifest["p5_available"] is False
+    assert manifest["p5_available"] is True
     config = manifest["analysis_config"]
     assert config["seed"] == 20261102 and config["bootstrap_draws"] == 10_000
-    assert config["headline_m"] == 60 and config["p5_rows_present"] is True
+    assert config["headline_m"] == 60
+    assert config["feature_sets"]["schema"] == [
+        "f_p1_exact_gap", "f_p3_schema_gap", "f_p5_logprob_gap",
+    ]  # fmt: skip
     for entry in manifest["outputs"]:
         path = main.directory / entry["file"]
         assert entry["sha256"] == hashlib.sha256(path.read_bytes()).hexdigest()
@@ -200,10 +214,11 @@ def test_units_table_columns(analysed: tuple[AnalysisResult, AnalysisResult]) ->
         "model_id", "slice_id", "mechanism", "unit_id", "lineage", "param_b", "n_tasks",
         "s_a", "s_b", "delta", "ci_low", "ci_high", "tau", "w", "sign", "label_reliable",
         "f_p1_exact_gap", "f_p2_repair_gap", "f_p3_schema_gap", "f_p4_suppress_gap",
-        "f_p6_fix_gap", "probe_tokens", "rollout_tokens",
+        "f_p5_logprob_gap", "f_p6_fix_gap", "probe_tokens", "rollout_tokens",
     ]  # fmt: skip
     for row in table.to_pylist():
         assert (row["f_p2_repair_gap"] is None) == (row["mechanism"] != "parser")
+        assert (row["f_p5_logprob_gap"] is None) == (row["mechanism"] != "schema")
         assert row["probe_tokens"] > 0 and row["rollout_tokens"] > 0
 
 
@@ -291,7 +306,9 @@ def test_ct5_t08_frozen_dataset(tmp_path: Path) -> None:
     calibration = _calibrate(complete, root)
     result = _main(complete, root, calibration.analysis_id)
     assert result.manifest["dataset_frozen"] is True and result.manifest["excluded_units"] == []
-    assert "MANIFEST.json" in result.manifest["input_checksums"]
+    assert set(result.manifest["input_checksums"]) == {
+        "episodes.parquet", "probes.parquet", "manifest.json", "freeze/MANIFEST.json",
+    }  # fmt: skip
 
     def lose(table: pa.Table) -> pa.Table:
         return _drop(table, model_id="syn_phi", slice_id="w2_calendar", config_id="parser_B")
@@ -301,6 +318,49 @@ def test_ct5_t08_frozen_dataset(tmp_path: Path) -> None:
     with pytest.raises(AnalysisError) as raised:
         _main(incomplete, root, calibration.analysis_id)
     assert raised.value.code == "ANL_INPUT_INVALID"
+
+
+def test_ct5_t08_data_changed_after_the_freeze_is_not_frozen(tmp_path: Path) -> None:
+    data = _copy_dataset(tmp_path, frozen=True)
+    frozen = json.loads(_freeze_manifest(data).read_text(encoding="utf-8"))
+    frozen["files"]["probes.parquet"]["sha256"] = "0" * 64
+    _freeze_manifest(data).write_text(json.dumps(frozen), encoding="utf-8")
+    result = _calibrate(data, tmp_path / "analysis")
+    assert result.manifest["dataset_frozen"] is False
+    assert "freeze/MANIFEST.json" not in result.manifest["input_checksums"]
+
+
+# Features (CT-4 §4.1, probe item definitions)
+
+
+def test_without_p5_rows_its_feature_is_null(tmp_path: Path) -> None:
+    def cut_p5(table: pa.Table) -> pa.Table:
+        return _drop(table, family="P5")
+
+    data = _copy_dataset(tmp_path, {"dataset": "probes", "change": cut_p5})
+    root = tmp_path / "analysis"
+    result = _main(data, root, _calibrate(data, root).analysis_id)
+    assert result.manifest["p5_available"] is False and result.manifest["excluded_units"] == []
+    sets = result.manifest["analysis_config"]["feature_sets"]
+    assert sets["schema"] == ["f_p1_exact_gap", "f_p3_schema_gap"]
+    assert all(r["f_p5_logprob_gap"] is None for r in _units(result))
+
+
+def test_probe_tokens_count_a_shared_request_once() -> None:
+    def row(family: str, config: str, tokens: int, source: str | None = None) -> dict[str, Any]:
+        return {
+            "family": family, "config_id": config, "prefix_id": "p", "tokens_in": tokens,
+            "tokens_out": 0, "source_family": source, "source_config_id": source and config,
+        }  # fmt: skip
+
+    rows = [
+        row("P1", "H0", 100), row("P3", "H0", 100), row("P4", "H0", 100), row("P6", "H0", 7),
+        row("P1", "decoding_B", 40), row("P4", "decoding_B", 40), row("P6", "decoding_B", 5),
+        row("P3", "schema_B", 30), row("P1", "schema_B", 0, "P3"),
+        row("P5", "H0", 3), row("P5", "schema_B", 2),
+    ]  # fmt: skip
+    assert features.probe_tokens(rows, "decoding") == 100 + 40 + 7 + 5
+    assert features.probe_tokens(rows, "schema") == 100 + 30 + 3 + 2
 
 
 # Locked tau

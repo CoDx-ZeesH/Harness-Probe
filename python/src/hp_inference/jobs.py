@@ -311,6 +311,7 @@ class JobRunner:
             "kind": request.kind,
             "roster": request.roster,
             "dataset_location": str(self._settings.data_dir / "parquet"),
+            "freeze_manifest": str(self._settings.data_dir / "freeze" / "MANIFEST.json"),
             "analysis_root": str(root),
             "tau_analysis_id": request.tau_analysis_id,
         }
